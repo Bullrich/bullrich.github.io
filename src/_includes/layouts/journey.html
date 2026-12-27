@@ -1,0 +1,249 @@
+{% extends "layouts/base.html" %} {% block content %} {% set jobs = collections.employment | reverse
+%}
+<div class="bg-brand-blue">
+    {% include "layouts/navbar.html" %}
+
+    <main>
+        <header class="mx-auto max-w-6xl px-6 pt-14 pb-10">
+            <h1
+                class="text-5xl md:text-8xl font-black text-brand-orange uppercase tracking-tighter leading-none"
+            >
+                The road<br /><span class="text-white">so far</span>
+            </h1>
+            <p class="mt-5 text-lg md:text-xl max-w-md">
+                {{ jobs.length }} stops, from a web internship to datacenters.
+            </p>
+        </header>
+
+        <div class="journey" data-journey style="--stops: {{ jobs.length }}">
+            <div class="journey-view">
+                <div class="journey-floor" aria-hidden="true"></div>
+
+                <div class="journey-shapes" aria-hidden="true">
+                    <svg data-shape viewBox="0 0 100 100" class="shape-circle">
+                        <circle cx="50" cy="50" r="42" />
+                    </svg>
+                    <svg data-shape viewBox="0 0 100 100" class="shape-diamond">
+                        <rect x="22" y="22" width="56" height="56" transform="rotate(45 50 50)" />
+                    </svg>
+                    <svg data-shape viewBox="0 0 100 100" class="shape-wave">
+                        <path d="M10 50 Q 30 15 50 50 T 90 50" />
+                    </svg>
+                    <svg data-shape viewBox="0 0 100 100" class="shape-diamond">
+                        <rect x="22" y="22" width="56" height="56" transform="rotate(45 50 50)" />
+                    </svg>
+                    <svg data-shape viewBox="0 0 100 100" class="shape-wave">
+                        <path d="M10 50 Q 30 15 50 50 T 90 50" />
+                    </svg>
+                    <svg data-shape viewBox="0 0 100 100" class="shape-circle">
+                        <circle cx="50" cy="50" r="42" />
+                    </svg>
+                </div>
+
+                <ol class="journey-stops">
+                    {% for job in jobs %}
+                    <li class="stop" data-stop data-year="{{ job.data.duration.substring(0, 4) }}">
+                        <article class="stop-card">
+                            <p class="stop-duration">{{ job.data.duration }}</p>
+                            <h2 class="stop-company">
+                                <a href="{{ job.data.website }}" target="_blank" rel="noopener"
+                                    >{{ job.data.company }}</a
+                                >
+                            </h2>
+                            <h3 class="stop-title">{{ job.data.title }}</h3>
+                            <div class="stop-body">{{ job.templateContent | safe }}</div>
+                            <ul class="stop-tech">
+                                {% for tech in job.data.technologies %}
+                                <li>{{ tech }}</li>
+                                {% endfor %}
+                            </ul>
+                        </article>
+                    </li>
+                    {% endfor %}
+                </ol>
+
+                <div class="journey-hud" aria-hidden="true">
+                    <span class="journey-year" data-year-label></span>
+                    <span class="journey-track"><span data-progress></span></span>
+                </div>
+            </div>
+        </div>
+
+        <section class="mx-auto max-w-6xl px-6 py-24">
+            <h2 class="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-6">
+                End of the road, for now
+            </h2>
+            <a
+                href="{{ '/' | url }}#work"
+                class="inline-block bg-brand-orange text-brand-blue font-black uppercase px-6 py-3 border-4 border-white"
+                >See what I've built</a
+            >
+        </section>
+    </main>
+</div>
+
+<style>
+    /* Default: a plain timeline. The script adds .is-3d when motion and screen size allow. */
+    .journey-floor,
+    .journey-shapes,
+    .journey-hud {
+        display: none;
+    }
+    .journey-stops {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 0 1.5rem;
+    }
+    .stop + .stop {
+        margin-top: 2.5rem;
+    }
+    .stop-card {
+        background: #0e151d;
+        border: 4px solid #fff;
+        box-shadow: 10px 10px 0 var(--color-brand-orange);
+        padding: clamp(1rem, 4vw, 2rem);
+    }
+    .stop-duration {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+    }
+    .stop-company {
+        font-size: clamp(1.9rem, 6vw, 3.25rem);
+        font-weight: 900;
+        line-height: 1;
+        letter-spacing: -0.03em;
+        text-transform: uppercase;
+        color: var(--color-brand-orange);
+        margin: 0.25rem 0;
+    }
+    .stop-title {
+        font-size: 1.15rem;
+        font-weight: 700;
+    }
+    .stop-body {
+        margin-top: 0.75rem;
+        font-size: clamp(0.875rem, 2.4vw, 1rem);
+        line-height: 1.5;
+    }
+    .stop-body p + p {
+        margin-top: 0.5rem;
+    }
+    .stop-body a {
+        text-decoration: underline;
+        text-decoration-color: var(--color-brand-orange);
+    }
+    .stop-tech {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: 1rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+    .stop-tech li {
+        border: 2px solid rgb(255 255 255 / 0.4);
+        padding: 0.1rem 0.5rem;
+    }
+
+    .journey.is-3d {
+        height: calc(var(--stops) * 85vh + 100vh);
+    }
+    .is-3d .journey-view {
+        position: sticky;
+        top: var(--nav, 0px);
+        height: calc(100vh - var(--nav, 0px));
+        height: calc(100svh - var(--nav, 0px));
+        overflow: clip;
+        perspective: 900px;
+    }
+    .is-3d .journey-stops {
+        position: absolute;
+        inset: 0;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        transform-style: preserve-3d;
+    }
+    .is-3d .stop {
+        position: absolute;
+        top: 46%;
+        left: 50%;
+        width: min(34rem, calc(100% - 2.5rem));
+        margin: 0;
+        will-change: transform, opacity;
+    }
+    .is-3d .journey-floor {
+        display: block;
+        position: absolute;
+        left: -100%;
+        right: -100%;
+        bottom: 0;
+        height: 55%;
+        transform-origin: bottom;
+        transform: rotateX(72deg);
+        overflow: hidden;
+        mask-image: linear-gradient(transparent, #000 70%);
+    }
+    .is-3d .journey-floor::before {
+        content: "";
+        position: absolute;
+        inset: -120px 0 0;
+        background:
+            repeating-linear-gradient(
+                90deg,
+                var(--color-brand-orange) 0 2px,
+                transparent 2px 120px
+            ),
+            repeating-linear-gradient(var(--color-brand-orange) 0 2px, transparent 2px 120px);
+        opacity: 0.35;
+        transform: translateY(var(--floor, 0px));
+    }
+    .is-3d .journey-shapes {
+        display: block;
+        position: absolute;
+        inset: 0;
+        transform-style: preserve-3d;
+    }
+    .journey-shapes svg {
+        position: absolute;
+        width: clamp(3.5rem, 12vw, 9rem);
+        fill: none;
+        stroke: #fff;
+        stroke-width: 5;
+    }
+    .journey-shapes .shape-circle {
+        fill: var(--color-brand-orange);
+        stroke: none;
+    }
+    .journey-shapes .shape-wave {
+        stroke: var(--color-brand-orange);
+    }
+    .is-3d .journey-hud {
+        display: flex;
+        align-items: flex-end;
+        gap: 1rem;
+        position: absolute;
+        inset: auto 1.25rem 1rem;
+        z-index: 1;
+        pointer-events: none;
+    }
+    .journey-year {
+        font-size: clamp(2.5rem, 9vw, 6rem);
+        font-weight: 900;
+        line-height: 0.8;
+        font-variant-numeric: tabular-nums;
+    }
+    .journey-track {
+        flex: 1;
+        height: 8px;
+        border: 2px solid #fff;
+    }
+    .journey-track span {
+        display: block;
+        height: 100%;
+        background: var(--color-brand-orange);
+        transform-origin: left;
+    }
+</style>
+<script src="{{ '/scripts/journey.js' | url }}" defer></script>
+{% endblock %}
