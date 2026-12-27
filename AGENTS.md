@@ -31,7 +31,7 @@ A scroll-driven 3D cyberpunk city, not linked from the navigation. It is one con
 Files:
 
 - `src/_includes/layouts/journey.html`: the content, as a plain list of cards. `src/css/journey.css` styles it (plain CSS, copied as is).
-- `src/scripts/journey.js`: page logic. Scroll position only picks the target stop (`chooseTarget`); the move to it is timed (`advance`, `duration`), so the page never rests between two stops. `placeCamera` sets a pose per stop and `cameraAt` moves between them.
+- `src/scripts/journey.js`: page logic. The page is locked (`lock`): it fills the screen and doesn't scroll, and one swipe, scroll or key press is one stop (`step`). The move is timed (`advance`, `duration`), so it never rests between two stops. `placeCamera` sets a pose per stop and `cameraAt` moves between them.
 - `src/scripts/journey-world.js`: what is in the world, as shapes: buildings, icons, server room, TVs, headset.
 - `src/scripts/journey-gl.js`: a small WebGL2 renderer: matrices, `Mesh` (box, extrude, ribbon, disc), a text texture and the shaders.
 - `src/_includes/partials/landmarks.html`: flat drawings for the desk and shelf at the end, which are HTML.
@@ -39,9 +39,10 @@ Files:
 Things to know:
 
 - The city was first built from CSS 3D panels. Safari sorts those unreliably (faces show through each other, things pop), so keep 3D in the canvas.
-- It falls back to the plain list without JavaScript or WebGL2, with reduced motion, or when a card is too tall for the screen.
+- It falls back to the plain list without JavaScript or WebGL2, with reduced motion, or on a very low screen such as a phone on its side. That list scrolls normally and has the title and footer.
 - A job's building is set in its front matter: `size:` from 1 (house) to 5 (skyscraper, by company size, default 3) and `landmark:` for the icon, a function in `icons` in `journey-world.js` (fallback `office`). `monster` is the owner's own logo (`src/img/BSM.png`); keep its shape and colour. Meta, Jam City and Polkadot (for Parity) follow the real logos; Nuri uses a bank on purpose.
 - What is inside a drive is a function in `exhibits`, picked with `exhibit:` in a project's front matter (fallback `crate`). Drives have to match the rack grid: see `RACK` and `SLOT`.
+- The two lenses the view closes into (`placeLenses`) have to line up with those of `headset` in `journey-world.js`.
 - The TV that comes forward has to line up with the HTML card that replaces it: see `featureStates`.
 - No library and no image files. Keep it that way so the page stays light.
 - The site has no server, so the contact form opens the visitor's email app with the message filled in.

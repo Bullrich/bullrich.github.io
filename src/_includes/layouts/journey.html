@@ -5,7 +5,7 @@
     {% include "layouts/navbar.html" %}
 
     <main>
-        <header class="mx-auto max-w-6xl px-6 pt-14 pb-10">
+        <header class="journey-intro mx-auto max-w-6xl px-6 pt-14 pb-10">
             <h1
                 class="text-5xl md:text-8xl font-black text-brand-orange uppercase tracking-tighter leading-none"
             >
@@ -17,11 +17,7 @@
             </p>
         </header>
 
-        <div
-            class="journey"
-            data-journey
-            style="--stops: {{ jobs.length + projects.length + posts.length + 1 }}"
-        >
+        <div class="journey" data-journey>
             <div class="journey-view">
                 {% include "partials/landmarks.html" %}
                 <div class="city" data-city aria-hidden="true">
@@ -158,12 +154,41 @@
                 </ol>
 
                 <div class="headset" aria-hidden="true">
-                    <div class="headset-view" data-goggles></div>
+                    <svg class="headset-view" data-goggles preserveAspectRatio="none">
+                        <mask
+                            id="lens-holes"
+                            maskUnits="userSpaceOnUse"
+                            x="0"
+                            y="0"
+                            width="9999"
+                            height="9999"
+                        >
+                            <rect width="9999" height="9999" fill="#fff" />
+                            <g fill="#000">
+                                <circle />
+                                <circle />
+                            </g>
+                        </mask>
+                        <g data-lenses>
+                            <g mask="url(#lens-holes)">
+                                <rect class="headset-frame" width="9999" height="9999" />
+                                <g class="headset-rings">
+                                    <circle />
+                                    <circle />
+                                </g>
+                            </g>
+                            <g class="headset-glass">
+                                <circle />
+                                <circle />
+                            </g>
+                        </g>
+                    </svg>
                 </div>
 
                 <div class="journey-hud">
                     <div class="journey-top">
                         <span class="journey-year" data-year-label aria-hidden="true"></span>
+                        <p class="journey-hint" data-hint>Scroll</p>
                         <button type="button" class="journey-tilt" data-tilt hidden>
                             Tilt to look
                         </button>
@@ -173,7 +198,7 @@
             </div>
         </div>
 
-        <section class="mx-auto max-w-6xl px-6 py-24">
+        <section class="journey-outro mx-auto max-w-6xl px-6 py-24">
             <h2 class="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-6">
                 Leaving the city
             </h2>

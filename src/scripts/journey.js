@@ -2,7 +2,8 @@
 // It is one long camera shot: down a street with a building per job, through the doors of the HQ
 // into a server room with a drive per project, up to a wall of TVs with a channel per post. Then
 // the headset comes off, and the contact form is on a monitor on the desk.
-// Scrolling picks the stop; the move to it then plays on its own, so it never rests halfway.
+// The page itself doesn't scroll: it fills the screen, and one swipe, scroll or key press goes
+// exactly one stop further. The move then plays on its own, so it never rests halfway.
 import { mat, TURN } from "./journey-gl.js";
 import {
     DRIVE_HEIGHT,
@@ -26,9 +27,8 @@ import {
     const [city, picture, fade] = ["city", "world", "fade"].map(find);
     const [canvas, map, yearLabel] = ["matrix", "map", "year-label"].map(find);
     const [tiltButton, form] = ["tilt", "contact"].map(find);
-    const goggles = find("goggles");
+    const [goggles, lenses, hint] = ["goggles", "lenses", "hint"].map(find);
     const hud = map.parentElement;
-    const navbar = document.getElementById("navbar");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
     const CAMERA = 700; // focal length in CSS pixels: something this far away is drawn life-size
@@ -60,7 +60,6 @@ import {
     let move = null; // the step being played: { from, to, progress }
     let curtain = 0; // hides the cut when jumping several stops
     let lastFrame = 0;
-    let turnedAt = { raw: 0, direction: 1 }; // scroll position and direction, for picking a stop
     const look = { x: 0, y: 0 }; // where the visitor is looking, -1 to 1
 
     // ---------- Building the world ----------
@@ -195,21 +194,6 @@ import {
 
     // ---------- Moving through the city ----------
 
-    // Distance scrolled for each stop, and where the section starts
-    const step = () => (root.offsetHeight - view.offsetHeight) / (stops.length - 1);
-    const start = () => root.getBoundingClientRect().top + scrollY - size.nav;
-
-    // Pick a stop from the scroll position. A move starts a third of the way to the next stop, in
-    // the direction of travel; small wobbles don't count as turning back
-    function chooseTarget(raw) {
-        const last = stops.length - 1;
-        const { direction } = turnedAt;
-        if ((raw - turnedAt.raw) * direction > 0) turnedAt.raw = raw;
-        else if (Math.abs(raw - turnedAt.raw) > 0.08) turnedAt = { raw, direction: -direction };
-        const next = turnedAt.direction > 0 ? Math.ceil(raw - 0.3) : Math.floor(raw + 0.3);
-        target = Math.min(last, Math.max(0, next));
-    }
-
     // How long the step between two neighbouring stops takes, in ms
     function duration({ from, to }) {
         const arrival = Math.max(from, to);
@@ -329,9 +313,15 @@ import {
     function headsetPlace(progress) {
         const on = progress > 0 && progress < 1;
         const part = (from, to) => ease(clamp((progress - from) / (to - from)));
-        goggles.style.display = on && progress < 0.5 ? "" : "none";
-        goggles.style.transform = `scale(${3.2 - part(0.26, 0.44) * 2.2})`;
-        goggles.style.setProperty("--off", part(0.38, 0.47));
+        // The view closes down into two round lenses, exactly where the headset's own lenses are
+        // when it takes over at 0.5. After that, what is left is darkness that lifts
+        goggles.style.display = on && progress < 0.72 ? "" : "none";
+        goggles.style.opacity = 1 - part(0.52, 0.7);
+        // From far wider than the screen down to its real size, at an even pace for the eye
+        openLenses(size.lens * (size.lensOpen / size.lens) ** (1 - part(0.1, 0.42)));
+        lenses.style.setProperty("--off", part(0.36, 0.47));
+        lenses.style.visibility = progress < 0.5 ? "" : "hidden";
+        goggles.classList.toggle("is-dark", progress >= 0.5);
         const blur = on && progress >= 0.5 ? (1 - part(0.55, 0.8)) * 10 : 0;
         root.style.setProperty("--focus", blur ? `blur(${blur}px)` : "none");
         if (progress < 0.5) return null;
@@ -339,17 +329,18 @@ import {
         const { width, height, wide, desk } = size;
         // Free space over the monitor
         const above = height - hud.offsetHeight - 32 - stops.at(-1).offsetHeight;
-        // Beside the monitor, or on top of it when there is no room on the desk
+        // Beside the monitor, or on top of it when there is no room on the desk. On the
+        // smallest phones there is no room there either, and it shrinks away
         const rest = wide
             ? { x: width / 2 - 175, y: desk + 16, scale: 1.05 }
-            : { x: 60, y: above, scale: Math.min(0.56, Math.max(0.2, (above - 12) / 112)) };
+            : { x: 60, y: above, scale: Math.min(0.56, Math.max(0.01, (above - 12) / 112)) };
         const away = part(0.5, 0.82);
         const settle = part(0.62, 0.97);
         const x = mix(0, rest.x, settle);
         const y = mix(-73, height * MIDDLE - rest.y, settle) + Math.sin(settle * Math.PI) * 40;
         const grow = mix(1.4, rest.scale, settle);
         return mat.chain(
-            mat.move(x, y, mix(570, 0, away) - CAMERA),
+            mat.move(x, y, mix(size.lensStart, -CAMERA, away)),
             mat.turnX(mix(0, 5, settle)),
             mat.turnY(mix(180, -26, settle)),
             mat.scale(grow)
@@ -359,12 +350,9 @@ import {
     function render(time) {
         frame = 0;
         if (!root.classList.contains("is-3d")) return;
-        const box = root.getBoundingClientRect();
-        if (box.bottom < 0 || box.top > innerHeight || document.hidden) return;
+        if (document.hidden) return;
 
         const last = stops.length - 1;
-        const raw = clamp((scrollY - start()) / (step() * last)) * last;
-        chooseTarget(raw);
         position ??= target;
         advance(time);
 
@@ -400,7 +388,7 @@ import {
 
         yearLabel.textContent = current.label;
         districts.forEach(({ name, first, count }, i) => {
-            buttons[i].style.setProperty("--done", clamp((raw - first + 1) / count));
+            buttons[i].style.setProperty("--done", clamp((position - first + 1) / count));
             buttons[i].toggleAttribute("aria-current", name === current.district);
         });
         city.style.setProperty("--look", look.x);
@@ -413,7 +401,11 @@ import {
         frame ||= requestAnimationFrame(render);
     };
 
-    const goTo = i => scrollTo({ top: start() + i * step(), behavior: "instant" });
+    const goTo = i => {
+        target = Math.min(stops.length - 1, Math.max(0, i));
+        if (target) hint.hidden = true;
+        requestRender();
+    };
 
     // One button per district: shows where you are, and jumps there
     const buttons = districts.map(({ name, first }) => {
@@ -424,32 +416,61 @@ import {
         return button;
     });
 
-    function setup() {
-        const nav =
-            navbar && getComputedStyle(navbar).position === "sticky" ? navbar.offsetHeight : 0;
-        root.style.setProperty("--nav", `${nav}px`);
-        root.classList.add("is-3d");
+    // Fill the screen and keep the page still, or give it back its normal scrolling
+    function lock(on) {
+        root.classList.toggle("is-3d", on);
+        document.documentElement.classList.toggle("journey-lock", on);
+        if (on) scrollTo(0, 0);
+    }
 
+    // Two lenses that fit the screen. The headset in journey-world.js is drawn 1.4 times its size,
+    // with lenses 44 either side of its middle and 28 wide inside a ring of 35
+    function placeLenses() {
+        const { width, height } = size;
+        const unit = Math.min((width * 0.46) / 79, (height * 0.42) / 35);
+        // How far away the headset has to be for its lenses to appear at that size
+        size.lensStart = -(1.4 * CAMERA) / unit - 49;
+        size.lens = 28 * unit;
+        size.lensOpen = Math.hypot(width, height) * 1.1;
+        goggles.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        goggles.querySelectorAll("circle").forEach((circle, i) => {
+            circle.setAttribute("cx", width / 2 + (i % 2 ? 44 : -44) * unit);
+            circle.setAttribute("cy", height * MIDDLE);
+        });
+    }
+
+    // While they are big the two openings overlap, and part as they get smaller
+    function openLenses(radius) {
+        goggles.querySelectorAll("circle").forEach(circle => {
+            const ring = circle.parentElement.matches(".headset-rings") ? 35 / 28 : 1;
+            circle.setAttribute("r", radius * ring);
+        });
+    }
+
+    function setup() {
+        lock(true);
         const width = innerWidth;
         const height = view.offsetHeight;
         const narrow = width < 768;
         size = {
-            nav,
             width: view.clientWidth,
             height,
             narrow,
             wide: width >= 1100, // room for a card beside its landmark
         };
 
-        // Fall back to the plain list if motion is unwanted or a card can't fit on screen
+        // Cards taller than the free space scroll inside. Fall back to the plain list if motion is
+        // unwanted, or on a screen too low for that, like a phone on its side
         const room = height - hud.offsetHeight - 40;
-        if (!world || reducedMotion.matches || stops.some(stop => stop.offsetHeight > room)) {
-            root.classList.remove("is-3d");
+        root.style.setProperty("--room", `${room}px`);
+        if (!world || reducedMotion.matches || room < 260) {
+            lock(false);
             stops.forEach(stop => stop.removeAttribute("style"));
             toggleCode(false);
             return;
         }
 
+        placeLenses();
         buildWorld();
         const screen = canvas.parentElement;
         canvas.width = screen.clientWidth;
@@ -514,7 +535,103 @@ import {
         });
     }
 
-    addEventListener("scroll", requestRender, { passive: true });
+    // ---------- One swipe, scroll or key press is one stop ----------
+
+    const locked = () => root.classList.contains("is-3d");
+    const busy = () => Boolean(move) || position !== target;
+    const step = direction => {
+        if (!busy()) goTo(target + direction);
+    };
+    // A card with more text than fits scrolls by itself first
+    const scrollsItself = (node, direction) => {
+        const box = node.closest?.(".stop-card, textarea");
+        if (!box) return false;
+        const left =
+            direction > 0 ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop;
+        return left > 1;
+    };
+
+    // A trackpad keeps sending events long after the fingers have left it. Those belong to the same
+    // scroll, which counts once: a new one starts after a pause, or with a clear new push
+    const wheel = { last: 0, size: 0, sum: 0, spent: false, spentAt: 0 };
+    addEventListener(
+        "wheel",
+        event => {
+            if (!locked() || event.ctrlKey) return;
+            const amount = event.deltaY * (event.deltaMode ? 30 : 1);
+            const now = performance.now();
+            const pause = now - wheel.last;
+            wheel.last = now;
+            if (pause > 200) Object.assign(wheel, { sum: 0, spent: false });
+            if (!wheel.spent && scrollsItself(event.target, amount)) return;
+            event.preventDefault();
+            const push = Math.abs(amount);
+            const before = wheel.size;
+            wheel.size = push;
+            if (busy()) {
+                wheel.spent = true;
+                return;
+            }
+            if (wheel.spent) {
+                if (push < 20 || push < before * 1.5) return;
+                Object.assign(wheel, { sum: 0, spent: false });
+            }
+            wheel.sum += amount;
+            if (Math.abs(wheel.sum) < 24) return;
+            wheel.spent = true;
+            step(Math.sign(wheel.sum));
+        },
+        { passive: false }
+    );
+
+    let touch = null;
+    addEventListener(
+        "touchstart",
+        event => {
+            const [{ clientX: x, clientY: y }] = event.touches;
+            touch = event.touches.length === 1 ? { x, y, target: event.target, done: false } : null;
+        },
+        { passive: true }
+    );
+    addEventListener(
+        "touchmove",
+        event => {
+            if (!locked() || !touch || event.touches.length > 1) return;
+            const [{ clientX, clientY }] = event.touches;
+            const up = touch.y - clientY;
+            // Decide once per swipe whether it moves the card's text or the city
+            if (touch.inside === undefined && Math.abs(up) > 4) {
+                touch.inside = scrollsItself(touch.target, up);
+            }
+            if (touch.inside) return;
+            if (event.cancelable) event.preventDefault();
+            if (touch.done || Math.abs(up) < 40 || Math.abs(up) < Math.abs(touch.x - clientX))
+                return;
+            touch.done = true;
+            step(Math.sign(up));
+        },
+        { passive: false }
+    );
+
+    const KEYS = { ArrowDown: 1, PageDown: 1, " ": 1, ArrowUp: -1, PageUp: -1 };
+    addEventListener("keydown", event => {
+        if (!locked() || event.metaKey || event.ctrlKey || event.altKey) return;
+        if (
+            event.target.closest?.("input, textarea, button, a") &&
+            event.key !== "PageDown" &&
+            event.key !== "PageUp"
+        )
+            return;
+        if (event.key === "Home" || event.key === "End")
+            goTo(event.key === "End" ? stops.length - 1 : 0);
+        else if (KEYS[event.key]) {
+            if (!event.repeat) step(event.key === " " && event.shiftKey ? -1 : KEYS[event.key]);
+        } else return;
+        event.preventDefault();
+    });
+    // iPhones push the page up for the keyboard and can leave it there
+    form.addEventListener("focusout", () => locked() && scrollTo(0, 0));
+
     // Phones resize when the browser bar moves; only a new width needs a rebuild
     let lastWidth = innerWidth;
     addEventListener("resize", () => {
@@ -523,11 +640,16 @@ import {
             setup();
         } else if (root.classList.contains("is-3d")) {
             size.height = view.offsetHeight;
+            root.style.setProperty("--room", `${size.height - hud.offsetHeight - 40}px`);
+            placeLenses();
             placeCamera();
             requestRender();
         }
     });
     reducedMotion.addEventListener("change", setup);
+    const touchy = matchMedia("(pointer: coarse)").matches;
+    hint.textContent = touchy ? "Swipe up" : "Scroll";
+    hint.classList.toggle("is-touch", touchy);
     document.addEventListener("visibilitychange", requestRender);
 
     function start3d() {
@@ -542,7 +664,7 @@ import {
     picture.addEventListener("webglcontextlost", event => {
         event.preventDefault();
         world = null;
-        root.classList.remove("is-3d");
+        lock(false);
     });
     picture.addEventListener("webglcontextrestored", start3d);
     start3d();

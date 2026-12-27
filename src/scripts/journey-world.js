@@ -701,7 +701,7 @@ function headset(m, glow) {
     m.extrude(round(200, 104, 34), 30, 62, "#e4e7f2");
     m.at(move(0, 14, 0), () => m.extrude(round(178, 76, 26), 33, 4, "#141a2c"));
     m.panel([-52, 70, 33.6], [46, 6], glow, LIT);
-    m.at(move(0, 6, 0), () => m.extrude(round(184, 92, 30), -30, 18, "#252c45"));
+    m.at(move(0, 6, 0), () => m.extrude(round(184, 92, 30), -30, 18, "#0b0f1c"));
     m.at(turnY(180), () => {
         for (const x of [-44, 44]) {
             m.disc(x, 52, 50, 35, 4, "#3a4468");
