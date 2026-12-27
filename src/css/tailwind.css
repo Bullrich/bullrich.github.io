@@ -63,3 +63,86 @@
         @apply border border-brand-orange w-48 h-48 md:w-64 md:h-64 object-cover shadow-xl transform transition-transform duration-500 group-hover:-translate-y-4;
     }
 }
+
+/* The button into the 3D city: a solid block that sinks when pressed. Desktop only */
+.city-button {
+    display: none;
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+    .city-button {
+        --depth: 9px;
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        margin-top: 3.75rem;
+        padding: 0.9rem 1.5rem 0.9rem 8.5rem;
+        border: 3px solid #0b0f1a;
+        background: var(--color-brand-orange);
+        color: #0b0f1a;
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.2;
+        /* The side of the block, one step at a time so its corners slant */
+        box-shadow:
+            1px 1px 0 #8f3208,
+            2px 2px 0 #8f3208,
+            3px 3px 0 #8f3208,
+            4px 4px 0 #8f3208,
+            5px 5px 0 #8f3208,
+            6px 6px 0 #8f3208,
+            7px 7px 0 #8f3208,
+            8px 8px 0 #8f3208,
+            var(--depth) var(--depth) 0 #8f3208,
+            20px 24px 22px rgb(0 0 0 / 0.4);
+        transition:
+            translate 0.15s ease-out,
+            box-shadow 0.15s ease-out;
+    }
+    .city-button strong {
+        display: block;
+        font-size: 1.6rem;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        line-height: 1;
+        text-transform: uppercase;
+    }
+    .city-button-city {
+        position: absolute;
+        bottom: 0.35rem;
+        left: 0.5rem;
+        width: 7.5rem;
+        overflow: visible;
+    }
+    .city-button-city g {
+        transition: translate 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    /* The towers rise one after the other */
+    .city-button:hover g {
+        translate: 0 -7px;
+    }
+    .city-button:hover g:nth-child(2) {
+        transition-delay: 0.05s;
+    }
+    .city-button:hover g:nth-child(3) {
+        transition-delay: 0.1s;
+    }
+    .city-button:hover {
+        translate: -2px -2px;
+    }
+    .city-button:active {
+        translate: 7px 7px;
+        box-shadow:
+            1px 1px 0 #8f3208,
+            2px 2px 0 #8f3208;
+    }
+    .city-button:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 12px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .city-button,
+        .city-button-city g {
+            transition: none;
+        }
+    }
+}

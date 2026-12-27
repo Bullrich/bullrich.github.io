@@ -19,7 +19,7 @@ Javier Bullrich's personal site (https://bullrich.dev): a static site built with
 
 ## Journey page (`/journey`)
 
-A scroll-driven 3D cyberpunk city, not linked from the navigation. It is one continuous camera shot through a single world:
+A 3D cyberpunk city. The way in is a button in the homepage hero, shown to desktop visitors only (`.city-button` in `tailwind.css`). It is one continuous camera shot through a single world:
 
 | District | Place                                                                                                         | Stops                                                       |
 | -------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
@@ -49,6 +49,10 @@ Things to know:
 - The site has no server, so the contact form opens the visitor's email app with the message filled in.
 - Look-around follows the mouse, or phone tilt after the visitor taps "Tilt to look".
 - The minimap is built from `data-district`; the big label is each stop's `data-label`.
+
+## Share previews
+
+`src/_includes/partials/metadata.html` writes the share tags. A page can set `shareImage` and `shareImageAlt` in its front matter; the homepage, posts, projects and jobs get a generated image. Addresses in these tags must be absolute. `src/img/journey-share.jpg` (1200 by 630) is a capture of the city with a title on top, not made by the build, so redo it if the city changes a lot.
 
 ## Deployment
 
