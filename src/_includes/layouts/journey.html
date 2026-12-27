@@ -40,7 +40,6 @@
                             {% endfor %}
                         </div>
                         <div class="room-desk"></div>
-                        <svg class="room-headset"><use href="#prop-headset" /></svg>
                         <div class="room-mug"></div>
                         <svg class="room-monster"><use href="#landmark-monster" /></svg>
                     </div>
@@ -61,6 +60,7 @@
                         data-district="Work"
                         data-company="{{ job.data.company }}"
                         data-landmark="{{ job.data.landmark or 'office' }}"
+                        data-scale="{{ job.data.size or 3 }}"
                     >
                         <article class="stop-card">
                             <p class="stop-duration">{{ job.data.duration }}</p>
@@ -163,14 +163,8 @@
                 </ol>
 
                 <div class="headset" aria-hidden="true">
-                    <div class="headset-lids" data-lids></div>
-                    <div class="headset-view" data-goggles><p>Remove headset</p></div>
-                    <div class="headset-shell" data-shell><i></i><i></i></div>
-                    <div class="headset-leak" data-leak></div>
-                    <div class="headset-hands" data-hands>
-                        <svg><use href="#prop-hand" /></svg>
-                        <svg><use href="#prop-hand" /></svg>
-                    </div>
+                    <div class="headset-view" data-goggles></div>
+                    <div class="headset-stage" data-stage></div>
                 </div>
 
                 <div class="journey-hud">

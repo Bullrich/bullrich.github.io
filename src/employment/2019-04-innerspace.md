@@ -4,6 +4,7 @@ title: Technical Lead
 duration: 2019 - 2021
 website: https://www.innerspace.eu/
 landmark: headset
+size: 2
 technologies:
     - Unity3D
     - Typescript

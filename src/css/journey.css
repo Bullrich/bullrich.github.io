@@ -133,12 +133,14 @@
 .panel {
     position: absolute;
     transform-origin: 50% 100%;
+    /* Makes browsers smooth the edges of a tilted panel */
+    outline: 1px solid transparent;
 }
 .tower > *,
 .building > .solid > *,
+.building > .monster > .solid > *,
 .building > .panel,
 .building > .neon-sign,
-.landmark > *,
 .hq > .panel,
 .hq > .neon-sign {
     opacity: var(--fade, 1);
@@ -379,6 +381,10 @@
     font-size: clamp(2rem, 7vw, 5rem);
     font-weight: 900;
     line-height: 0.8;
+    text-shadow:
+        0 0 6px #0b0f1a,
+        0 0 14px #0b0f1a,
+        0 0 28px #0b0f1a;
     font-variant-numeric: tabular-nums;
 }
 .journey-tilt,
@@ -494,23 +500,67 @@
 .canopy {
     --c: var(--neon);
 }
-/* The company's landmark, mounted over the door: a drawing stacked in layers */
-.landmark {
-    position: absolute;
-    left: -120px;
-    top: -580px;
-    width: 240px;
-    height: 360px;
-    transform-style: preserve-3d;
+/* The company's icon, on a solid sign box over the door */
+.icon {
+    --c: var(--neon);
 }
-.landmark svg {
-    position: absolute;
-    inset: 0;
+.icon > .front {
+    padding: 8%;
+    border: 6px solid var(--neon);
+    background: #0b0f1a;
+}
+.icon svg {
     width: 100%;
     height: 100%;
 }
-.landmark .edge {
-    filter: brightness(0.5);
+
+/* Company logos keep their own background */
+.icon-meta {
+    --c: #fff;
+}
+.icon-jamcity {
+    --c: #ff1068;
+}
+.icon-polkadot {
+    --c: #e6007a;
+}
+:is(.icon-meta, .icon-jamcity, .icon-polkadot) > .front {
+    border: 0;
+    background: var(--c);
+}
+.icon-jamcity > .front {
+    padding: 0;
+}
+
+/* The smallest companies get a house */
+.house {
+    --c: #d9cdb8;
+}
+.house > :is(.front, .side) {
+    background: repeating-linear-gradient(var(--c) 0 24px, #b5a88f 24px 27px);
+}
+.house > .side {
+    filter: brightness(0.55);
+}
+.gable {
+    background: repeating-linear-gradient(#d9cdb8 0 24px, #b5a88f 24px 27px);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.house-roof {
+    background: repeating-linear-gradient(#a8431a 0 22px, #7d2f10 22px 26px);
+}
+.house-door {
+    border: 6px solid #fff;
+    background: radial-gradient(circle at 82% 55%, #f2b84b 5px, transparent 6px) var(--neon);
+}
+.house-window {
+    border: 6px solid #fff;
+    background:
+        linear-gradient(90deg, transparent 47%, #fff 47% 53%, transparent 53%),
+        linear-gradient(transparent 46%, #fff 46% 54%, transparent 54%), #ffd98a;
+}
+.fence {
+    background: repeating-linear-gradient(90deg, #fff 0 14px, transparent 14px 26px);
 }
 .company-sign,
 .hq-sign {
@@ -582,13 +632,17 @@
     font-weight: 700;
     white-space: nowrap;
 }
+/* The slot a drive comes out of */
+.slot {
+    background: #020409;
+}
 /* A drive: it slides out, the lid lifts and the project stands up inside */
 .tray-front {
     display: grid;
     place-content: center;
     border: 4px solid #7cc4f5;
     background: #16213d;
-    font-size: 1.3rem;
+    font-size: 1.1rem;
     font-weight: 900;
     text-transform: uppercase;
 }
@@ -647,6 +701,14 @@
         radial-gradient(circle, #e8ebf5 10px, transparent 11px) 100% 20% / 48px 90px no-repeat,
         radial-gradient(circle, #e8ebf5 7px, transparent 8px) 100% 55% / 48px 90px no-repeat,
         var(--c);
+}
+/* The ones that come forward match the post card */
+.tv.feature {
+    --c: var(--color-brand-orange);
+}
+.tv.feature > .front {
+    border-radius: 16px;
+    background: var(--c);
 }
 .screen {
     overflow: hidden;
@@ -720,9 +782,6 @@
 .headset-view {
     position: absolute;
     inset: 14% 5% 22%;
-    display: grid;
-    place-content: end center;
-    padding-bottom: 5vh;
     border: 10px solid #1c2338;
     border-radius: 44% 44% 40% 40% / 50% 50% 46% 46%;
     background: rgb(2 4 8 / var(--off, 0));
@@ -730,79 +789,47 @@
         inset 0 0 70px 20px #05070d,
         0 0 0 200vmax #05070d;
 }
-.headset-view p {
-    color: var(--color-brand-green);
-    font-size: clamp(1.5rem, 7vw, 4rem);
-    font-weight: 900;
-    text-transform: uppercase;
-    padding: 0.2em 0.5em;
-    border: 4px solid;
-    background: #05070d;
-}
-/* The inside of the headset, padding at the bottom */
-.headset-shell {
-    position: absolute;
-    inset: -14% -8% -10%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 6%;
-    border-bottom: 54px solid #2b3350;
-    border-radius: 0 0 40% 40% / 0 0 18% 18%;
-    background: #05070d;
-    transform-origin: 50% 0;
-}
-.headset-shell i {
-    width: min(34vw, 300px);
-    aspect-ratio: 1;
-    border: 14px solid #1c2338;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #26314f, #0a0e19 60%);
-}
-/* Daylight getting in under the headset */
-.headset-leak {
+/* The headset in blocks, on its way to the desk */
+.headset-stage {
     position: absolute;
     inset: 0;
-    opacity: 0;
+    perspective: 700px;
+    perspective-origin: 50% 52%;
+}
+.headset-stage > .solid {
+    left: 50%;
+    top: 52%;
+}
+.headset-body {
+    --c: #dfe3f0;
+}
+.headset-visor {
+    border-radius: 18px;
     background:
-        radial-gradient(60% 34% at 50% 100%, rgb(255 214 150 / 0.95), transparent),
-        radial-gradient(16% 60% at 0 60%, rgb(255 190 120 / 0.55), transparent),
-        radial-gradient(16% 60% at 100% 60%, rgb(255 190 120 / 0.55), transparent);
+        linear-gradient(var(--color-brand-green), var(--color-brand-green)) 12% 20% / 60px 8px
+            no-repeat,
+        linear-gradient(120deg, #0b0f1a 45%, #2b3350 55%, #0b0f1a 65%);
 }
-.headset-hands {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
+.headset-lenses {
+    background:
+        radial-gradient(
+            circle at 28% 50%,
+            #26314f 0,
+            #0a0e19 42px,
+            #2b3350 43px 48px,
+            transparent 49px
+        ),
+        radial-gradient(
+            circle at 72% 50%,
+            #26314f 0,
+            #0a0e19 42px,
+            #2b3350 43px 48px,
+            transparent 49px
+        ),
+        #05070d;
 }
-.headset-hands svg {
-    width: min(36vw, 330px);
-    aspect-ratio: 300 / 420;
-    margin-inline: -4%;
-}
-@media (max-width: 767px) {
-    .headset-hands svg {
-        width: 44vw;
-        margin-bottom: 24vh;
-    }
-}
-.headset-hands svg:last-child {
-    scale: -1 1;
-}
-.headset-lids::before,
-.headset-lids::after {
-    content: "";
-    position: absolute;
-    inset: 0 -10% 50%;
-    background: #05070d;
-    border-radius: 0 0 50% 50% / 0 0 20% 20%;
-    transform: translateY(calc((var(--shut, 0) - 1) * 105%));
-}
-.headset-lids::after {
-    inset: 50% -10% 0;
-    border-radius: 50% 50% 0 0 / 20% 20% 0 0;
-    transform: translateY(calc((1 - var(--shut, 0)) * 105%));
+.strap {
+    background: #3a4468;
 }
 .room {
     position: absolute;
@@ -866,14 +893,6 @@
     translate: -50% 0;
     background: #3c4768;
     clip-path: polygon(38% 0, 62% 0, 62% 78%, 100% 78%, 100% 100%, 0 100%, 0 78%, 38% 78%);
-}
-.room-headset {
-    opacity: var(--landed, 1);
-    translate: 0 calc((1 - var(--landed, 1)) * -160px);
-    top: calc(var(--desk, 70%) - 78px);
-    right: 5%;
-    width: 200px;
-    height: 100px;
 }
 .room-mug {
     top: calc(var(--desk, 70%) - 52px);

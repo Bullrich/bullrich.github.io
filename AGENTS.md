@@ -32,14 +32,16 @@ A scroll-driven CSS 3D cyberpunk city, not linked from the navigation. It is one
 - Scroll position only picks the target stop (`chooseTarget`). The move to it is timed (`advance`, `duration`), so the page never rests between two stops.
 - `buildWorld` places everything and works out a camera pose per stop with `aim`. `cameraAt` moves between poses. `renderThings` hides what is out of range.
 - The HTML is a plain list of cards; the script adds `.is-3d` and builds the world. It stays plain without JavaScript, with reduced motion, or when a card is too tall for the screen.
-- Company landmarks are SVG symbols in `src/_includes/partials/landmarks.html`, picked with `landmark:` in a job's front matter (fallback `office`). The script stacks copies to give them thickness.
+- A job's building is set in its front matter: `size:` from 1 (house) to 5 (skyscraper, relative to company size, default 3) and `landmark:` for the icon on its sign box, an SVG symbol in `src/_includes/partials/landmarks.html` (fallback `office`). Meta, Jam City and Polkadot (for Parity) are the companies' own logos; Nuri uses a bank on purpose.
+- Give things thickness with `box`, never by stacking copies of a flat drawing: the gaps show as jagged edges.
+- Drives have to match the rack grid: see `RACK` and `SLOT`.
 - What is inside a drive is a block model in `models` in `journey.js`, picked with `exhibit:` in a project's front matter (fallback `crate`).
 - The blue square monster is the owner's logo (`src/img/BSM.png`). Keep its shape and colour.
 - Avoid panels that cut through each other in 3D: Safari can flicker. `opacity` or `filter` on an element with `preserve-3d` flattens it, so fade its children instead (see `--fade`).
 - Tailwind scans the templates, so avoid class names it knows, such as `table`.
 - The site has no server, so the contact form opens the visitor's email app with the message filled in.
 - Look-around follows the mouse, or phone tilt after the visitor taps "Tilt to look".
-- No 3D library and no images. Keep it that way so the page stays light.
+- No 3D library, and no images except one small logo. Keep it that way so the page stays light.
 
 ## Deployment
 

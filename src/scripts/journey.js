@@ -13,9 +13,7 @@
     const [city, world, road, fade] = ["city", "world", "road", "fade"].map(find);
     const [canvas, map, yearLabel] = ["matrix", "map", "year-label"].map(find);
     const [tiltButton, form] = ["tilt", "contact"].map(find);
-    const [goggles, shell, hands, leak, lids] = ["goggles", "shell", "hands", "leak", "lids"].map(
-        find
-    );
+    const [goggles, stage] = ["goggles", "stage"].map(find);
     const hud = map.parentElement;
     const navbar = document.getElementById("navbar");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -25,6 +23,15 @@
     const DEPTH = 1400; // how far away a card starts
     const STREET = 1000; // width of the street
     const BLOCK = 1300; // from one company building to the next
+    // Buildings by company size, from a house to a skyscraper: width, height, depth, and how high
+    // the icon hangs
+    const SIZES = {
+        1: { w: 420, h: 250, d: 300, icon: 262 },
+        2: { w: 480, h: 470, d: 340, icon: 215 },
+        3: { w: 620, h: 740, d: 420, icon: 260 },
+        4: { w: 680, h: 1080, d: 440, icon: 420 },
+        5: { w: 960, h: 2300, d: 700, icon: 640 },
+    };
     const HALL = 330; // from the middle of the server room to the racks
     const AISLE = 800; // from one project's rack to the next
     const TURN = Math.PI / 180;
@@ -47,6 +54,8 @@
     let things = []; // everything in the world, with its place, so far-off things can be hidden
     let drives = [];
     let screens = [];
+    let features = []; // the TVs that come forward, one per post
+    let headset;
     let hq;
     let poses = []; // where the camera stands and looks at each stop
     let frame = 0;
@@ -95,20 +104,10 @@
         return thing;
     };
 
-    // A drawing stacked in layers, which gives it real thickness
-    const carve = (parent, landmark) => {
-        for (let layer = size.narrow ? 6 : 10; layer >= 0; layer--) {
-            parent.insertAdjacentHTML(
-                "beforeend",
-                `<svg class="${layer ? "edge" : ""}" style="transform: translateZ(${layer * -9}px)"><use href="#landmark-${landmark}" /></svg>`
-            );
-        }
-    };
-
     // The blue square monster, in blocks. Its front is at z = 0
-    const monster = (parent, position, scale) => {
+    const monster = (parent, position, scale, turn = 0) => {
         const node = element(parent, "monster");
-        node.style.transform = `translate3d(${position.map(value => `${value}px`).join()}) scale3d(${scale}, ${scale}, ${scale})`;
+        node.style.transform = `translate3d(${position.map(value => `${value}px`).join()}) rotateY(${turn}deg) scale3d(${scale}, ${scale}, ${scale})`;
         const head = box(node, "blue", [-20, -124, 0], [110, 56, 70]);
         panel(head, "eye", 10, 10, [-31, -31, 1]);
         panel(head, "eye", 11, 11, [9, -31, 1]);
@@ -135,16 +134,40 @@
 
         jobs.forEach((stop, i) => {
             const side = sideOf(i);
-            const { node } = place("building", (side * STREET) / 2, jobZ(i), -side * 90);
+            const { landmark, company, scale } = stop.dataset;
+            const { w, h, d, icon } = SIZES[scale];
+            const tall = { 1: 130, 2: 190, 5: 400 }[scale] ?? 260; // size of the icon
+            const thing = place("building", (side * STREET) / 2, jobZ(i), -side * 90);
+            const { node } = thing;
             node.style.setProperty("--neon", NEON[i % 3]);
-            box(node, "office", [0, 0, 0], [620, 740, 420]);
-            panel(node, "entrance", 560, 190, [0, 0, 3]);
-            box(node, "canopy", [0, -190, 70], [600, 18, 68]);
-            const landmark = element(node, "landmark");
-            landmark.style.transform = "translateZ(98px)";
-            carve(landmark, stop.dataset.landmark);
-            const sign = element(node, "neon-sign company-sign", stop.dataset.company);
-            sign.style.transform = "translate3d(-50%, -690px, 30px)";
+            const sign = element(node, "neon-sign company-sign", company);
+
+            if (scale === "1") {
+                buildHouse(node, w, h, d);
+                sign.style.fontSize = "1.6rem";
+                sign.style.transform = `translate3d(-50%, ${-h + 8}px, 24px)`;
+            } else {
+                box(node, "office", [0, 0, 0], [w, h, d]);
+                if (scale === "5") {
+                    box(node, "office", [0, -h, -60], [w - 240, 420, d - 160]);
+                    thing.far = 12000; // it looms over the whole street
+                }
+                const front = Math.min(w - 40, 560);
+                panel(node, "entrance", front, 190, [0, 0, 3]);
+                box(node, "canopy", [0, -190, 70], [front + 40, 18, 68]);
+                sign.style.fontSize = scale === "5" ? "6rem" : "2.6rem";
+                sign.style.transform = `translate3d(-50%, ${-icon - tall - (scale === "5" ? 180 : 92)}px, 30px)`;
+            }
+
+            if (landmark === "monster") {
+                // The owner's own company: the monster itself stands in the front yard,
+                // or on the roof where a card would hide the yard
+                monster(node, size.wide ? [80, 0, 190] : [0, -h - 160, -70], 0.95, side * 40);
+                return;
+            }
+            const plate = box(node, `icon icon-${landmark}`, [0, -icon, 44], [tall, tall, 40]);
+            plate.querySelector(".front").innerHTML =
+                `<svg><use href="#landmark-${landmark}" /></svg>`;
         });
 
         // Ordinary towers fill the gaps on both sides
@@ -153,9 +176,11 @@
         for (const side of [-1, 1]) {
             for (let z = 300; z > end + 500; z -= gap) {
                 // Towers reach 360 back from z; leave room for the company buildings
-                const taken = jobs.some(
-                    (_, i) => sideOf(i) === side && z - 360 < jobZ(i) + 330 && z > jobZ(i) - 330
-                );
+                const taken = jobs.some(({ dataset }, i) => {
+                    const room =
+                        SIZES[dataset.scale].w / 2 + (dataset.landmark === "monster" ? 60 : 30);
+                    return sideOf(i) === side && z - 360 < jobZ(i) + room && z > jobZ(i) - room;
+                });
                 if (taken) continue;
                 n++;
                 const height = 300 + ((n * 173) % 460);
@@ -179,6 +204,22 @@
         for (let z = -200; z > end + 600; z -= 1100) {
             place("steam", ((z / 100) % 2 ? 1 : -1) * 260, z);
         }
+    }
+
+    // A small house: gable towards the street, pitched roof, a fence
+    function buildHouse(node, w, h, d) {
+        const rise = 170;
+        box(node, "house", [0, 0, 0], [w, h, d]);
+        panel(node, "house-door", 84, 150, [0, 0, 3]);
+        for (const x of [-138, 138]) panel(node, "house-window", 90, 84, [x, -66, 3]);
+        panel(node, "gable", w, rise, [0, -h, 0]);
+        const slope = Math.hypot(w / 2, rise);
+        const lean = Math.atan2(w / 2, rise) / TURN;
+        for (const side of [-1, 1]) {
+            const at = [(side * w) / 2, -h, -d / 2];
+            panel(node, "house-roof", d, slope, at, `rotateY(${side * 90}deg) rotateX(${lean}deg)`);
+        }
+        for (const x of [-190, 190]) panel(node, "fence", 210, 46, [x, 0, 90]);
     }
 
     // ---------- Blue Square Monster HQ, across the end of the street ----------
@@ -232,12 +273,16 @@
         },
     };
 
-    const rackZ = (hqZ, k) => hqZ - 750 - k * AISLE;
+    // The racks are a grid of 3 by 8 slots per bay. A project's drive fills the middle slot of the
+    // second row from the floor, so it has to be exactly this big
+    const RACK = { height: 620, columns: 3, rows: 8 };
+    const SLOT = { w: 232, h: 64, bottom: 105, index: 19, depth: 210 };
+    const rackZ = (hqZ, k) => hqZ - 10 - AISLE * (k + 1.5);
 
     function buildServers(hqZ, projects, end) {
         const names = listItems("products");
         const bays = Math.ceil((hqZ - end) / AISLE);
-        const height = 620;
+        const { height } = RACK;
         for (let k = 0; k < bays; k++) {
             const near = hqZ - 10 - k * AISLE;
             const length = Math.min(AISLE, near - end);
@@ -247,10 +292,15 @@
             for (const side of [-1, 1]) {
                 const at = [side * HALL, 0, -length / 2];
                 const wall = panel(node, "racks", length, height, at, `rotateY(${-side * 90}deg)`);
-                for (let i = 0; i < 24; i++) {
+                for (let i = 0; i < RACK.columns * RACK.rows; i++) {
                     const name = names[(i * 5 + k * 7 + (side > 0 ? 3 : 0)) % names.length];
                     const unit = element(wall, "unit", i % 3 ? "" : name);
                     unit.style.setProperty("--neon", NEON[(i + k) % 3]);
+                    const stop = projects[k - 1];
+                    if (i === SLOT.index && stop && sideOf(stops.indexOf(stop)) === side) {
+                        unit.className = "slot";
+                        unit.textContent = "";
+                    }
                 }
             }
         }
@@ -259,17 +309,18 @@
             const side = sideOf(stops.indexOf(stop));
             const { node } = place("drive", side * (HALL - 2), rackZ(hqZ, k), -side * 90);
             // The tray grows out of the rack, open at the top, with a lid hinged at the back
+            const { w, h, bottom, depth } = SLOT;
             const tray = element(node, "solid tray");
-            panel(tray, "tray-floor", 300, 250, [0, -112, 250], "rotateX(90deg)");
-            panel(tray, "tray-wall", 300, 70, [0, -110, 4]);
-            for (const x of [-150, 150]) {
-                panel(tray, "tray-side", 250, 70, [x, -110, 125], "rotateY(90deg)");
+            panel(tray, "tray-floor", w, depth, [0, -bottom - 2, depth], "rotateX(90deg)");
+            panel(tray, "tray-wall", w, h, [0, -bottom, 3]);
+            for (const x of [-w / 2, w / 2]) {
+                panel(tray, "tray-side", depth, h, [x, -bottom, depth / 2], "rotateY(90deg)");
             }
-            const front = panel(tray, "tray-front", 300, 70, [0, -110, 250]);
+            const front = panel(tray, "tray-front", w, h, [0, -bottom, depth]);
             front.textContent = stop.querySelector("h2").textContent.trim();
             const model = element(node, "solid model");
             (models[stop.dataset.landmark] ?? models.crate)(model);
-            const lid = panel(node, "tray-lid", 300, 250, [0, -182, 6]);
+            const lid = panel(node, "tray-lid", w, depth, [0, -bottom - h, 6]);
             return { tray, model, lid, at: stops.indexOf(stop) };
         });
     }
@@ -293,12 +344,22 @@
         }
         const shows = ["bars", "static", "blue", "code", "static", "test"];
         screens = [];
+        features = [];
+        // These slots belong to the TVs that come forward
+        const featured = ["-1,1", "1,1", "0,2"];
         const columns = size.narrow ? [-1, 0, 1] : [-2, -1, 0, 1, 2];
         columns.forEach((column, i) => {
             for (let row = 0; row < 3; row++) {
                 const wobble = ((i * 37 + row * 53) % 40) - 20;
                 const at = [column * 330 + wobble / 2, -20 - row * 262, wobble];
                 const tv = box(node, "tv", at, [306, 244, 120]);
+                const channel = featured.indexOf(`${column},${row}`);
+                if (channel >= 0) {
+                    tv.classList.add("feature");
+                    screens.push(panel(tv, "screen static", 286, 208, [0, -26, 1]));
+                    features[channel] = { node: tv, at };
+                    continue;
+                }
                 const show = shows[(i * 2 + row * 5) % shows.length];
                 const screen = panel(tv, `screen ${show}`, 236, 188, [-18, -28, 1]);
                 if (show === "blue") {
@@ -328,7 +389,7 @@
         const jobs = of("Work");
         const projects = of("Projects");
         const hqZ = jobZ(jobs.length - 1) - 1800;
-        const hallEnd = rackZ(hqZ, projects.length - 1) - 550;
+        const hallEnd = rackZ(hqZ, projects.length - 1) - AISLE / 2;
         const room = 1000;
         const tvZ = hallEnd - room;
 
@@ -338,7 +399,8 @@
         hq = buildHq(hqZ);
         buildServers(hqZ, projects, hallEnd);
         buildTvs(tvZ, room);
-        Object.assign(size, { hqZ, hallEnd });
+        headset = buildHeadset();
+        Object.assign(size, { hqZ, tvZ });
 
         const cardBottom = size.height - hud.offsetHeight - 30;
         const aside = Math.min(300, size.width * 0.2);
@@ -351,25 +413,32 @@
             const { district } = stop.dataset;
             if (district === "Work") {
                 const eye = { x: -side * 340, h: EYE, z: jobZ(i) + (size.wide ? 430 : 760) };
-                return aim(
-                    eye,
-                    { x: (side * STREET) / 2, h: size.wide ? 440 : 510, z: jobZ(i) },
-                    right,
-                    up
-                );
+                const { icon, w } = SIZES[stop.dataset.scale];
+                // Look at the icon, or higher up a skyscraper
+                const onRoof = stop.dataset.landmark === "monster" && !size.wide;
+                const h =
+                    { 1: onRoof ? 440 : 270, 5: 960 }[stop.dataset.scale] ??
+                    icon + (size.wide ? 180 : 250);
+                if (stop.dataset.scale === "1") {
+                    // Step closer to a house
+                    eye.x = -side * (size.wide ? 60 : 200);
+                    eye.z = jobZ(i) + (size.wide ? 330 : 480);
+                }
+                const z =
+                    jobZ(i) +
+                    (stop.dataset.landmark === "monster" && size.wide ? side * (w / 4) : 0);
+                return aim(eye, { x: (side * STREET) / 2, h, z }, right, up);
             }
             if (district === "Projects") {
                 const z = rackZ(hqZ, i - jobs.length);
                 const eye = {
-                    x: -side * (size.wide ? 210 : 290),
+                    x: -side * (size.wide ? 130 : 250),
                     h: 430,
                     z: z + (size.wide ? 270 : 330),
                 };
-                return aim(eye, { x: side * (HALL - 125), h: 175, z }, right, up);
+                return aim(eye, { x: side * (HALL - 105), h: 165, z }, right, up);
             }
-            // Drift a little from one channel to the next
-            const drift = [-50, 50, 0][i % 3];
-            return { x: drift, h: 380, z: tvZ + 930 - Math.abs(drift), yaw: drift / 25, pitch: 0 };
+            return { x: 0, h: 380, z: tvZ + 930, yaw: 0, pitch: 0 };
         });
     }
 
@@ -443,8 +512,8 @@
         const arrival = Math.max(from, to);
         const { district } = stops[arrival].dataset;
         const enters = firstStop(district) === arrival;
-        if (district === "Contact") return 6000;
-        if (district === "Writing") return enters ? 2800 : 900;
+        if (district === "Contact") return 5600;
+        if (district === "Writing") return enters ? 3400 : 2200;
         if (district === "Projects") return enters ? 5000 : 2800;
         return 2400;
     }
@@ -479,7 +548,6 @@
 
     function renderCards(scene) {
         const cardTop = size.height - hud.offsetHeight - 30;
-        const papers = firstStop("Writing");
         stops.forEach((stop, i) => {
             const distance = i - position; // above 0 is ahead, below 0 is behind the camera
             const { landmark, district } = stop.dataset;
@@ -495,13 +563,13 @@
                 return;
             }
             if (district === "Writing") {
-                // The big TV: channels change in place, through a burst of static
-                const arriving = i === papers && distance > 0;
+                // The screen of the TV that has come forward (see renderFeatures). It takes over
+                // once the TV has arrived, and its picture comes in through static
                 const leaving = i === stops.length - 2 && distance < 0;
-                const on = arriving ? clamp(1 - distance * 6) : near < 0.5 || leaving ? 1 : 0;
+                const on = leaving ? 1 : clamp((0.1 - near) / 0.03);
                 style.transform = `translate(-50%, ${size.wide ? "-50%" : "-100%"})`;
                 style.opacity = scene === "room" ? 0 : on;
-                style.setProperty("--static", arriving ? 0 : clamp(near * (leaving ? 9 : 3)));
+                style.setProperty("--static", clamp(near * (leaving ? 9 : 14)));
                 stop.classList.toggle("is-lost", leaving && near > 0.1);
                 return;
             }
@@ -520,17 +588,16 @@
 
     // Hide what is behind the camera or too far off, and fade in what is coming up
     function renderThings(eye) {
-        things.forEach(({ node, z }) => {
+        things.forEach(({ node, z, far = 4000 }) => {
             const ahead = eye.z - z;
             const indoors = z <= size.hqZ - 10;
             const hidden =
                 ahead < (indoors ? -1100 : -900) ||
-                (!indoors && ahead > 4000) ||
+                (!indoors && ahead > far) ||
                 (indoors && eye.z > size.hqZ + 1500) ||
                 (!indoors && eye.z < size.hqZ);
             node.style.display = hidden ? "none" : "";
-            if (!hidden)
-                node.style.setProperty("--fade", indoors ? 1 : clamp((4000 - ahead) / 900));
+            if (!hidden) node.style.setProperty("--fade", indoors ? 1 : clamp((far - ahead) / 900));
         });
 
         const open = ease(clamp((1250 - eye.z + size.hqZ) / 650));
@@ -544,47 +611,81 @@
             const out = ease(clamp((0.34 - near) / 0.16));
             const up = ease(clamp((0.2 - near) / 0.14));
             tray.style.transform = `scaleZ(${Math.max(0.01, out)})`;
-            lid.style.transform = `translate3d(0, -182px, ${6 * out}px) rotateX(${-90 + up * 105}deg) scaleY(${Math.max(0.01, out)})`;
+            lid.style.transform = `translate3d(0, ${-SLOT.bottom - SLOT.h}px, 6px) rotateX(${-90 + up * 76}deg) scaleY(${Math.max(0.01, out)})`;
             model.style.display = up > 0.02 ? "" : "none";
-            model.style.transform = `translate3d(0, ${-114 - up * 14}px, ${125}px) scale3d(${up}, ${up}, ${up})`;
+            model.style.transform = `translate3d(0, ${-SLOT.bottom - 4 - up * 10}px, ${SLOT.depth / 2}px) scale3d(${up}, ${up}, ${up})`;
         });
     }
 
-    // Taking the headset off. The signal goes, the goggles close in, hands come up and grip the
-    // headset, it comes away from the face and lets the room in, and the eyes adjust.
+    // For each post, its TV slides out of the wall, comes forward and fills the space of the card.
+    // It goes back before the next one comes
+    function renderFeatures() {
+        const cardBottom = size.height - hud.offsetHeight - 30;
+        const reach = 480; // how far from the camera a TV stops
+        const zoom = CAMERA / reach;
+        features.forEach(({ node, at }, i) => {
+            const index = firstStop("Writing") + i;
+            const stop = stops[index];
+            const last = index === stops.length - 2;
+            const near = last && position > index ? 0 : Math.abs(position - index);
+            const out = ease(clamp((0.5 - near) / 0.4));
+            const spread = ease(clamp((out - 0.25) / 0.75)); // clear the wall before moving sideways
+            const middle = size.wide ? size.height / 2 - 52 : cardBottom - stop.offsetHeight / 2;
+            const w = stop.offsetWidth / zoom;
+            const h = stop.offsetHeight / zoom;
+            const bottom = -380 + (middle - size.height * 0.52) / zoom + h / 2;
+            const mix = (a, b, amount) => a + (b - a) * amount;
+            node.style.transform = `translate3d(${mix(at[0], 0, spread)}px, ${mix(at[1], bottom, spread)}px, ${mix(at[2], 930 - reach, out)}px) scale3d(${mix(1, w / 306, spread)}, ${mix(1, h / 244, spread)}, 1)`;
+        });
+    }
+
+    // The headset itself, in blocks. Its front faces +z, with the lenses at the back
+    function buildHeadset() {
+        stage.replaceChildren();
+        const node = element(stage, "solid");
+        const body = box(node, "headset-body", [0, 0, 0], [280, 140, 100]);
+        panel(body, "headset-visor", 248, 96, [0, -22, 1]);
+        panel(body, "headset-lenses", 280, 140, [0, 0, -100], "rotateY(180deg)");
+        for (const x of [-138, 138]) {
+            panel(node, "strap", 110, 22, [x, -118, -156], "rotateY(90deg)");
+        }
+        panel(node, "strap", 276, 22, [0, -118, -211]);
+        panel(node, "strap", 30, 110, [0, -138, -101], "rotateX(90deg)");
+        return node;
+    }
+
+    // Leaving: the TVs lose their signal, the picture goes dark, and the headset moves away from
+    // the eyes, turns round and settles on the desk
     function renderHeadset(progress) {
         const on = progress > 0 && progress < 1;
         const part = (from, to) => ease(clamp((progress - from) / (to - from)));
-        const lift = part(0.6, 0.8);
-        const tug = Math.sin(clamp((progress - 0.5) / 0.1) * Math.PI);
+        const mix = (a, b, amount) => a + (b - a) * amount;
 
         screens.forEach((screen, i) => {
-            screen.classList.toggle("is-lost", progress > 0.02 + (i / screens.length) * 0.16);
+            screen.classList.toggle("is-lost", progress > 0.03 + (i / screens.length) * 0.24);
         });
+        goggles.style.display = on && progress < 0.5 ? "" : "none";
+        goggles.style.transform = `scale(${3.2 - part(0.26, 0.44) * 2.2})`;
+        goggles.style.setProperty("--off", part(0.38, 0.47));
 
-        goggles.style.display = on && progress < 0.48 ? "" : "none";
-        goggles.style.transform = `scale(${3.2 - part(0.12, 0.32) * 2.2})`;
-        goggles.style.setProperty("--off", part(0.38, 0.46));
-        goggles.firstElementChild.style.opacity = part(0.2, 0.28) * (1 - part(0.4, 0.46));
-
-        // Everything held in the hands moves together
-        const held = `translateY(${tug * 3 - lift * 135}%) rotate(${tug * 1.2 - lift * 7}deg)`;
-        shell.style.display = on && progress >= 0.46 ? "" : "none";
-        shell.style.transform = held;
-        hands.style.display = on && progress > 0.32 ? "" : "none";
-        hands.style.transform = `${held} translateY(${(1 - part(0.34, 0.5)) * 90}%)`;
-        leak.style.opacity = on ? part(0.44, 0.6) * (1 - part(0.74, 0.86)) : 0;
-
-        // One slow blink while the focus comes back
-        const blink = Math.sin(clamp((progress - 0.78) / 0.12) * Math.PI);
-        lids.style.setProperty("--shut", on ? blink : 0);
-        const blur = on && progress >= 0.5 ? (1 - part(0.8, 0.97)) * 16 : 0;
-        root.style.setProperty(
-            "--focus",
-            blur ? `blur(${blur}px) brightness(${1 + blur / 22})` : "none"
-        );
-        // The headset lands on the desk at the end
-        root.style.setProperty("--landed", on ? part(0.86, 1) : 1);
+        stage.style.display = progress >= 0.5 ? "" : "none";
+        if (progress < 0.5) return;
+        const { width, height, wide, desk } = size;
+        const monitor = stops.at(-1).offsetHeight;
+        const above = height - hud.offsetHeight - 32 - monitor; // free space over the monitor
+        // Beside the monitor, or on top of it when there is no room on the desk
+        const rest = wide
+            ? { x: width / 2 - 185, y: desk + 14, scale: 0.75 }
+            : { x: 60, y: above, scale: Math.min(0.4, Math.max(0.15, (above - 12) / 150)) };
+        const away = part(0.5, 0.8);
+        const settle = part(0.62, 0.97);
+        const x = mix(0, rest.x, settle);
+        const y = mix(70, rest.y - height * 0.52, settle) - Math.sin(settle * Math.PI) * 40;
+        const z = mix(545, 0, away);
+        const scale = mix(1, rest.scale, settle);
+        headset.style.transform = `translate3d(${x}px, ${y}px, ${z}px) rotateX(${mix(0, -6, settle)}deg) rotateY(${mix(180, -24, settle)}deg) scale3d(${scale}, ${scale}, ${scale})`;
+        const blur = on ? (1 - part(0.55, 0.8)) * 10 : 0;
+        root.style.setProperty("--focus", blur ? `blur(${blur}px)` : "none");
     }
 
     function render(time) {
@@ -612,6 +713,7 @@
             road.style.transform = `translateY(${-(eye.z % 400)}px)`;
         }
         if (scene !== "room") renderThings(eye);
+        if (scene === "inside") renderFeatures();
         renderCards(scene);
         renderHeadset(leaving);
         fade.style.opacity = clamp(curtain);
@@ -679,7 +781,8 @@
         // The desk starts just under the monitor
         const monitor = stops.at(-1).offsetHeight;
         const base = size.wide ? height / 2 - 52 + monitor / 2 : height - hud.offsetHeight - 30;
-        root.style.setProperty("--desk", `${base + (size.wide ? 34 : 8)}px`);
+        size.desk = base + (size.wide ? 34 : 8);
+        root.style.setProperty("--desk", `${size.desk}px`);
         requestRender();
     }
 
