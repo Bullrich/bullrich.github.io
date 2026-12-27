@@ -1,6 +1,51 @@
 {% extends "layouts/base.html" %} {% block content %} {% set jobs = collections.employment | reverse
 %} {% set projects = collections.featured %} {% set posts = collections.blog.slice(0, 3) %}
 <link rel="stylesheet" href="{{ '/css/journey.css' | url }}" />
+<div class="boot" data-boot aria-hidden="true">
+    <p class="boot-title">Loading <span>Bullrich's Portfolio</span></p>
+    <ul class="boot-rows">
+        <li data-load="{{ jobs.length }}">
+            <b data-count>{{ jobs.length }}</b><span>jobs</span><i data-name></i>
+            <ul data-names hidden>
+                {% for job in jobs %}
+                <li>{{ job.data.company }}</li>
+                {% endfor %}
+            </ul>
+        </li>
+        <li data-load="{{ collections.portfolio.length }}">
+            <b data-count>{{ collections.portfolio.length }}</b><span>portfolio items</span
+            ><i data-name></i>
+            <ul data-names hidden>
+                {% for item in collections.portfolio %}
+                <li>{{ item.data.title }}</li>
+                {% endfor %}
+            </ul>
+        </li>
+        <li data-load="{{ collections.blog.length }}">
+            <b data-count>{{ collections.blog.length }}</b><span>blog posts</span><i data-name></i>
+            <ul data-names hidden>
+                {% for item in collections.blog %}
+                <li>{{ item.data.title }}</li>
+                {% endfor %}
+            </ul>
+        </li>
+        <li data-load="1"><b data-count>1</b><span>blue square monster</span><i data-name></i></li>
+    </ul>
+    <div class="boot-bar"></div>
+    <p class="boot-skip">Tap to skip</p>
+</div>
+<script>
+    // Show the loading screen at once when the city is likely to follow. If it hasn't started after
+    // a while, get out of the way of the plain list
+    if (window.WebGL2RenderingContext && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.documentElement.classList.add("journey-boot");
+        setTimeout(function () {
+            if (!document.querySelector(".journey.is-3d")) {
+                document.documentElement.classList.remove("journey-boot");
+            }
+        }, 7000);
+    }
+</script>
 <div class="bg-brand-blue">
     {% include "layouts/navbar.html" %}
 
@@ -211,5 +256,9 @@
     </main>
 </div>
 
-<script type="module" src="{{ '/scripts/journey.js' | url }}"></script>
+<script
+    type="module"
+    src="{{ '/scripts/journey.js' | url }}"
+    onerror="document.documentElement.classList.remove('journey-boot')"
+></script>
 {% endblock %}

@@ -416,6 +416,7 @@ flat in vec4 vExtra;
 in float vDistance;
 uniform sampler2D atlas;
 uniform float time, mirror, strength;
+uniform float reveal; // how far from the camera the city has its colours; outlines beyond that
 uniform vec4 fog; // colour, distance
 out vec4 result;
 
@@ -495,6 +496,22 @@ void main() {
     haze = 1.0 - pow(1.0 - haze, 1.6);
     if (look == 4) alpha *= 1.0 - haze;
     else colour = mix(colour, fog.rgb, haze * (light > 0.9 ? 0.86 : 1.0));
+    if (reveal < 20000.0) {
+        // Not loaded yet: dark shapes with a glowing grid, until the colour sweeps past
+        float ahead = smoothstep(reveal - 260.0, reveal, vDistance);
+        vec3 away = 1.0 - abs(n);
+        vec3 cell = vWorld / vec3(58.0, 70.0, 58.0);
+        vec3 width = max(fwidth(cell), 1e-4);
+        vec3 near = abs(fract(cell - 0.5) - 0.5) / width;
+        vec3 lines = (1.0 - smoothstep(0.6, 1.6, near)) * step(0.3, away) * clamp(1.6 - width * 4.0, 0.0, 1.0);
+        float line = max(lines.x, max(lines.y, lines.z));
+        vec3 neon = mix(vec3(0.95, 0.4, 0.13), vec3(0.42, 0.39, 1.0), smoothstep(300.0, 2600.0, vDistance));
+        vec3 wire = vec3(0.03, 0.035, 0.07) + neon * line * exp(-vDistance / 3800.0);
+        float sweep = exp(-pow((vDistance - reveal) / 130.0, 2.0));
+        colour = mix(colour, wire, ahead) + vec3(1.0, 0.6, 0.3) * sweep * (0.25 + line) * step(1.0, reveal);
+        if (look == 4) alpha *= 1.0 - ahead;
+        else if (look == 5) alpha = mix(alpha, 1.0, ahead);
+    }
     alpha *= strength;
     result = vec4(colour * alpha, look == 4 ? 0.0 : alpha);
 }`;
@@ -511,7 +528,7 @@ precision highp float;
 in vec2 at;
 uniform vec4 lens; // half width, half height, distance to the picture, centre
 uniform mat3 turn;
-uniform float time;
+uniform float time, shown;
 out vec4 result;
 float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -545,7 +562,7 @@ void main() {
         colour = vec3(0.085, 0.075, 0.17) + lit * vec3(0.35, 0.25, 0.2);
     }
     if (h < 0.0) colour = vec3(0.075, 0.07, 0.15);
-    result = vec4(colour, 1.0);
+    result = vec4(mix(vec3(0.03, 0.035, 0.07), colour, shown), 1.0);
 }`;
 
 // Rain: streaks scattered through a block of air that travels with the camera
@@ -574,7 +591,8 @@ const RAIN_FRAGMENT = `#version 300 es
 precision mediump float;
 in float vAlpha;
 out vec4 result;
-void main() { result = vec4(vec3(0.75, 0.82, 1.0) * vAlpha, 0.0); }`;
+uniform float shown;
+void main() { result = vec4(vec3(0.75, 0.82, 1.0) * vAlpha * shown, 0.0); }`;
 
 // ---------- Drawing ----------
 
@@ -687,7 +705,7 @@ export class Renderer {
 
     // Start a picture. "eye" is x, h, z, yaw, pitch; "distance" is the focal length in CSS pixels;
     // "middle" is how far down the picture its centre sits (0 to 1)
-    begin({ eye, width, height, distance, middle, time, fog }) {
+    begin({ eye, width, height, distance, middle, time, fog, reveal = 1 }) {
         const { gl, canvas, main } = this;
         const ratio = Math.min(2, devicePixelRatio || 1);
         const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
@@ -720,6 +738,8 @@ export class Renderer {
         gl.uniform1f(main.uniforms.time, time);
         gl.uniform4fv(main.uniforms.fog, fog);
         gl.uniform1f(main.uniforms.strength, 1);
+        this.shown = reveal;
+        gl.uniform1f(main.uniforms.reveal, reveal < 1 ? reveal ** 2.4 * 12000 : 99999);
     }
 
     drawSky() {
@@ -734,6 +754,7 @@ export class Renderer {
             [0, 1, 2, 4, 5, 6, 8, 9, 10].map(i => turn[i])
         );
         gl.depthMask(false);
+        gl.uniform1f(sky.uniforms.shown, this.shown);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.depthMask(true);
     }
@@ -773,6 +794,7 @@ export class Renderer {
         gl.enable(gl.BLEND);
         gl.depthMask(false);
         gl.disable(gl.CULL_FACE);
+        gl.uniform1f(rain.uniforms.shown, this.shown);
         gl.drawArrays(gl.TRIANGLES, 0, this.rainCount);
         gl.enable(gl.CULL_FACE);
         gl.depthMask(true);

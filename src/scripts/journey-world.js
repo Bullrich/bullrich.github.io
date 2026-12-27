@@ -1531,7 +1531,8 @@ export class World {
     // ---------- One frame ----------
 
     // eye: x, h, z, yaw, pitch. doors, drives ({ out, up }) and lost run from 0 to 1. features are
-    // the places of the TVs that come forward. headset is a matrix, and then only it is drawn
+    // the places of the TVs that come forward. headset is a matrix, and then only it is drawn.
+    // reveal goes from 0, all outlines, to 1, all colours
     render({
         eye,
         width,
@@ -1544,11 +1545,12 @@ export class World {
         features,
         lost,
         headset: worn,
+        reveal,
     }) {
         const { renderer, layout, moving } = this;
         const outdoors = eye.z > layout.hqZ;
         const fog = outdoors ? [0.115, 0.095, 0.225, 7200] : [0.03, 0.04, 0.085, 5200];
-        renderer.begin({ eye, width, height, distance, middle, time, fog });
+        renderer.begin({ eye, width, height, distance, middle, time, fog, reveal });
         if (worn) {
             renderer.draw([{ mesh: this.headset, model: worn }]);
             return;
