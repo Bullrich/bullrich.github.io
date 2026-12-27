@@ -89,7 +89,10 @@ module.exports = config => {
     config.addFilter("w3DateFilter", w3DateFilter);
 
     config.addCollection("employment", collection => {
-        return [...collection.getFilteredByGlob("./src/employment/*.md")].reverse();
+        // Newest first. Sorted by file name (YYYY-MM): without a day, Eleventy dates them by file time
+        return collection
+            .getFilteredByGlob("./src/employment/*.md")
+            .sort((a, b) => b.inputPath.localeCompare(a.inputPath));
     });
 
     config.addCollection("portfolio", collection => {
