@@ -10,19 +10,22 @@ not metaDesc %} {% set metaDesc = summary %} {% endif %}
 <meta property="og:site_name" content="{{ siteTitle }}" />
 <meta property="og:title" content="{{ pageTitle }}" />
 <meta property="og:type" content="website" />
-<meta property="og:url" content="{{ site.url }}" />
+<meta property="og:url" content="{{ site.url + page.url }}" />
 
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:site" content="@{{ social.twitter }}" />
 <meta name="twitter:creator" content="@{{ social.twitter }}" />
 
-{# Generate OG image for relevant pages #} {% if page.inputPath == './src/index.md' %} {% ogImage
-"./_includes/partials/opengraph.html", { title: pageTitle, isHomepage: true } %} {% elif
-page.inputPath.startsWith('./src/blog/') or page.inputPath.startsWith('./src/portfolio/') or
-page.inputPath.startsWith('./src/employment/') or page.inputPath == './src/not-found.md' %} {%
-ogImage "./_includes/partials/opengraph.html", { title: title, isHomepage: false } %} {% endif %}
-<meta property="og:image:alt" content="Page image for {{ pageTitle }}" />
-<meta name="twitter:image:alt" content="Page image for {{ pageTitle }}" />
+{# A page can bring its own share image (1200 by 630) in its front matter; others get a generated
+one #} {% if shareImage %}
+<meta property="og:image" content="{{ site.url + shareImage }}" />
+{% elif page.inputPath == './src/index.md' %} {% ogImage "./_includes/partials/opengraph.html", {
+title: pageTitle, isHomepage: true } %} {% elif page.inputPath.startsWith('./src/blog/') or
+page.inputPath.startsWith('./src/portfolio/') or page.inputPath.startsWith('./src/employment/') or
+page.inputPath == './src/not-found.md' %} {% ogImage "./_includes/partials/opengraph.html", { title:
+title, isHomepage: false } %} {% endif %}
+<meta property="og:image:alt" content="{{ shareImageAlt or ('Page image for ' + pageTitle) }}" />
+<meta name="twitter:image:alt" content="{{ shareImageAlt or ('Page image for ' + pageTitle) }}" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
 {% if metaDesc %}

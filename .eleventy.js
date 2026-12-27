@@ -4,6 +4,7 @@ const timeToRead = require("eleventy-plugin-time-to-read");
 const qr = require("qrcode");
 const EleventyPluginOgImage = require("eleventy-plugin-og-image").default;
 
+const site = require("./src/_data/site.json");
 const Image = require("@11ty/eleventy-img");
 
 async function imageShortcode(src, alt, sizes, cls, loading = "lazy") {
@@ -195,6 +196,9 @@ module.exports = config => {
     config.addPlugin(syntaxHighlight);
     config.addPlugin(timeToRead);
     config.addPlugin(EleventyPluginOgImage, {
+        // Social sites need the full address
+        shortcodeOutput: async image =>
+            `<meta property="og:image" content="${site.url}${await image.outputUrl()}" />`,
         satoriOptions: {
             fonts: [
                 {
