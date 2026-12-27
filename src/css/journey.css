@@ -97,6 +97,7 @@
     background: #0b0f1a;
 }
 .city-sky {
+    translate: 0 var(--horizon, 0);
     position: absolute;
     inset: 0 0 48%;
     background:
@@ -108,11 +109,9 @@
         linear-gradient(transparent 40%, rgb(108 99 255 / 0.45));
 }
 .city-world,
-.scene,
-.tower,
-.landmark,
-.bay,
-.turntable {
+.thing,
+.solid,
+.monster {
     position: absolute;
     left: 0;
     top: 0;
@@ -123,16 +122,9 @@
     top: 52%;
     transform-origin: 0 0;
 }
-.scene {
-    display: none;
-}
-[data-scene="street"] > .city-world > :is(.scene-towers, .scene-street),
-[data-scene="shop"] > .city-world > .scene-shop {
-    display: block;
-}
-.city:not([data-scene="street"]) > :is(.city-sky, .city-rain),
-.city:not([data-scene="street"]) > .city-world > .city-road,
-.city:not([data-scene="table"]) > .cafe,
+.city[data-scene="inside"] > :is(.city-sky, .city-rain),
+.city[data-scene="inside"] > .city-world > .city-road,
+.city[data-scene="room"] > :is(.city-sky, .city-rain, .city-world),
 .city:not([data-scene="room"]) > .room {
     display: none;
 }
@@ -143,7 +135,12 @@
     transform-origin: 50% 100%;
 }
 .tower > *,
-.landmark > * {
+.building > .solid > *,
+.building > .panel,
+.building > .neon-sign,
+.landmark > *,
+.hq > .panel,
+.hq > .neon-sign {
     opacity: var(--fade, 1);
 }
 .windows {
@@ -160,10 +157,6 @@
         linear-gradient(90deg, transparent 55%, var(--night) 0) 0 0 / 34px 100%,
         linear-gradient(transparent 55%, var(--night) 0) 0 0 / 100% 46px,
         color-mix(in oklch, var(--neon) 32%, var(--night));
-}
-.roof {
-    border: 4px solid var(--neon);
-    background: #1a2036;
 }
 .sign {
     position: absolute;
@@ -195,9 +188,9 @@
     left: 0;
     top: 0;
     transform: translateZ(-1600px) rotateX(90deg);
-    width: var(--street, 600px);
+    width: 1000px;
     height: 4000px;
-    margin: -2000px 0 0 calc(var(--street, 600px) / -2);
+    margin: -2000px 0 0 -500px;
     overflow: hidden;
     border-inline: 6px solid var(--color-brand-purple);
     background: #10131f;
@@ -235,43 +228,66 @@
 .stop-project .stop-company {
     color: var(--color-brand-green);
 }
+/* The post card is the big TV in front of the wall */
 .stop-post .stop-card {
-    border-color: #16181d;
-    background: #efe8d8;
-    box-shadow: 10px 10px 0 var(--color-brand-purple);
-    color: #16181d;
-    font-family: Georgia, "Times New Roman", serif;
+    position: relative;
+    overflow: hidden;
+    border: 18px solid var(--color-brand-orange);
+    border-bottom-width: 46px;
+    border-radius: 26px;
+    background: repeating-linear-gradient(#101a33 0 3px, #0c1429 3px 6px);
+    box-shadow:
+        0 0 0 5px #7a2c0c,
+        0 0 80px rgb(108 99 255 / 0.5);
 }
-.paper-masthead {
-    font-size: clamp(1.4rem, 6vw, 2.5rem);
-    font-weight: 700;
-    line-height: 1;
-    text-align: center;
+.is-3d .stop-post .stop-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--noise) 0 0 / 180px;
+    opacity: var(--static, 0);
+    animation: noise 0.4s steps(4) infinite;
+    pointer-events: none;
 }
-.paper-date {
+.is-3d .stop-post.is-lost .stop-card::after {
+    content: "No signal";
+    display: grid;
+    place-content: center;
+    background: #1b2fd1;
+    font-size: 2rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    animation: none;
+}
+.journey {
+    --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .58 0 0 0 0 .66 1.6 0 0 0 -.3'/%3E%3C/filter%3E%3Crect width='180' height='180' fill='%2323283a'/%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@keyframes noise {
+    to {
+        background-position: 180px 540px;
+    }
+}
+.channel {
     display: flex;
     justify-content: space-between;
-    margin-top: 0.6rem;
-    padding: 0.2rem 0;
-    border-block: 2px solid;
-    font-size: 0.8rem;
+    color: #8effc9;
+    font-weight: 700;
 }
 .stop-headline {
-    margin-top: 0.9rem;
-    font-size: clamp(1.5rem, 5vw, 2.4rem);
-    font-weight: 700;
-    line-height: 1.08;
+    margin-top: 0.75rem;
+    font-size: clamp(1.6rem, 5vw, 2.6rem);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
     text-wrap: balance;
 }
 .stop-headline a:hover {
     text-decoration: underline;
 }
-.paper-story {
+.channel-story {
     margin-top: 0.75rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid;
     font-size: 0.95rem;
-    line-height: 1.4;
+    line-height: 1.45;
 }
 /* The contact card is the monitor on the desk: a thick bezel around the code */
 .stop-contact .stop-card {
@@ -403,233 +419,290 @@
     transform-origin: left;
 }
 
-/* Landmarks: a drawing stacked in layers, so it has thickness */
+/* Blocks: a lit front, a darker side and a lighter top, all from one colour */
+.solid {
+    --c: #2b3350;
+}
+.solid > :is(.front, .side, .top) {
+    background: var(--c);
+}
+.solid > .side {
+    background: color-mix(in oklch, var(--c), #05070d 45%);
+}
+.solid > .top {
+    background: color-mix(in oklch, var(--c), #fff 25%);
+}
+.blue {
+    --c: #4a95c9;
+}
+.green {
+    --c: var(--color-brand-green);
+}
+.orange {
+    --c: var(--color-brand-orange);
+}
+.purple {
+    --c: var(--color-brand-purple);
+}
+.gold {
+    --c: #f2b84b;
+}
+.white {
+    --c: #e8ebf5;
+}
+.monster .panel {
+    outline: 3px solid #000;
+}
+.eye {
+    background: #000;
+}
+.arm {
+    border: 3px solid #000;
+    border-top: 0;
+}
+.monster > .arm,
+.monster .eye {
+    outline: 0;
+}
+
+/* Company buildings */
+.office > :is(.front, .side) {
+    --night: #0e1220;
+    border: 6px solid var(--neon);
+    background:
+        linear-gradient(90deg, transparent 62%, var(--night) 0) 0 0 / 62px 100%,
+        linear-gradient(transparent 60%, var(--night) 0) 0 0 / 100% 74px,
+        color-mix(in oklch, var(--neon) 40%, var(--night));
+}
+.office > .side {
+    --night: #090c16;
+    filter: brightness(0.7);
+}
+.office > .top {
+    background: #1a2036;
+}
+/* Door in the middle, lit shop windows on both sides */
+.entrance {
+    background:
+        linear-gradient(#0b0f1a, #0b0f1a) 50% 100% / 4px 84% no-repeat,
+        linear-gradient(#ffe2a8, #f2b84b) 50% 100% / 130px 84% no-repeat,
+        linear-gradient(#0b0f1a, #0b0f1a) 50% 100% / 154px 92% no-repeat,
+        linear-gradient(rgb(255 214 130 / 0.75), rgb(255 160 70 / 0.5)) 6% 40% / 32% 62% no-repeat,
+        linear-gradient(rgb(255 214 130 / 0.75), rgb(255 160 70 / 0.5)) 94% 40% / 32% 62% no-repeat,
+        #161c33;
+}
+.canopy {
+    --c: var(--neon);
+}
+/* The company's landmark, mounted over the door: a drawing stacked in layers */
 .landmark {
-    width: 340px;
-    height: 560px;
-    margin: -560px 0 0 -170px;
+    position: absolute;
+    left: -120px;
+    top: -580px;
+    width: 240px;
+    height: 360px;
+    transform-style: preserve-3d;
 }
 .landmark svg {
     position: absolute;
-    bottom: 0;
+    inset: 0;
     width: 100%;
-    height: 510px;
+    height: 100%;
 }
 .landmark .edge {
     filter: brightness(0.5);
 }
-.landmark .neon-sign {
+.company-sign,
+.hq-sign {
     position: absolute;
-    inset: 0 0 auto;
-    padding: 0.25rem;
+    left: 0;
+    top: 0;
+    padding: 0.3rem 1.25rem;
     color: var(--color-brand-orange);
-    font-size: 1.6rem;
+    font-size: 2.6rem;
 }
-/* Projects: a shop you walk into */
-.shop-front {
-    --left: calc(50% - var(--door));
-    --right: calc(50% + var(--door));
-    --lintel: calc(100% - var(--door-height));
+
+/* Blue Square Monster HQ */
+.hq-front {
     background:
-        repeating-linear-gradient(transparent 0 36px, #080b14 36px 40px),
-        repeating-linear-gradient(90deg, #1c2340 0 92px, #080b14 92px 96px);
+        linear-gradient(90deg, transparent 70%, #101c33 0) 0 0 / 110px 100%,
+        linear-gradient(transparent 62%, #101c33 0) 0 0 / 100% 96px,
+        #2c5f8a;
     clip-path: polygon(
         0 0,
         100% 0,
         100% 100%,
-        var(--right) 100%,
-        var(--right) var(--lintel),
-        var(--left) var(--lintel),
-        var(--left) 100%,
+        calc(50% + 150px) 100%,
+        calc(50% + 150px) calc(100% - 430px),
+        calc(50% - 150px) calc(100% - 430px),
+        calc(50% - 150px) 100%,
         0 100%
     );
 }
-.shop-sign {
-    position: absolute;
-    padding: 0.5rem 1.5rem;
-    color: var(--color-brand-green);
-    font-size: clamp(1.5rem, 6vw, 3.5rem);
+.hq-sign {
+    color: #7cc4f5;
+    font-size: 4rem;
 }
-/* The hall is timber and lamplight, against the cold street outside */
+.door {
+    border: 8px solid #7cc4f5;
+    background: linear-gradient(115deg, #16324c 40%, #2c5f8a 50%, #16324c 60%);
+}
+
+/* The server room */
 .bay-floor {
     background:
-        linear-gradient(
-            90deg,
-            transparent 47%,
-            #d99a3a 47% 48%,
-            transparent 48% 52%,
-            #d99a3a 52% 53%,
-            transparent 53%
-        ),
-        repeating-linear-gradient(90deg, #6b4629 0 78px, #4b2f1b 78px 82px);
+        linear-gradient(90deg, transparent 49%, #4a95c9 49% 51%, transparent 51%),
+        repeating-linear-gradient(90deg, #0a0e19 0 3px, transparent 3px 110px),
+        repeating-linear-gradient(#0a0e19 0 3px, transparent 3px 110px), #222a44;
 }
 .bay-ceiling {
-    background: repeating-linear-gradient(90deg, #2c1d13 0 120px, #1d120b 120px 126px);
+    background:
+        linear-gradient(90deg, transparent 38%, #cfe6ff 38% 62%, transparent 62%) 0 0 / 100% 40%
+            no-repeat,
+        #0d1220;
 }
-.beam {
-    background: #7a4f2d;
-    border-bottom: 8px solid #3d2616;
-}
-.wall {
+.racks {
     display: grid;
-    gap: 3%;
-    padding: 5% 4% 7%;
-    background: repeating-linear-gradient(#80512f 0 66px, #5c3820 66px 70px);
+    grid-template: repeat(8, 1fr) / repeat(3, 1fr);
+    gap: 7px 34px;
+    padding: 22px 17px 34px;
+    background: #0a0e19;
 }
-.wall.shelves {
-    grid-template: repeat(3, 1fr) / repeat(5, 1fr);
+.unit {
+    display: flex;
+    align-items: center;
+    padding: 0 34px 0 12px;
+    overflow: hidden;
+    border: 2px solid #3a4468;
+    background:
+        radial-gradient(circle, var(--neon) 4px, transparent 5px) 100% 0 / 28px 50%,
+        repeating-linear-gradient(90deg, #232b47 0 6px, #1a2038 6px 10px);
+    background-repeat: repeat-y, repeat;
+    font-size: 0.85rem;
+    font-weight: 700;
+    white-space: nowrap;
 }
-/* Boxes of different sizes, each on its own length of shelf */
-.product {
+/* A drive: it slides out, the lid lifts and the project stands up inside */
+.tray-front {
     display: grid;
     place-content: center;
-    align-self: end;
-    height: 74%;
-    padding: 0.3rem;
-    border: 4px solid #1b120c;
-    background: var(--neon);
-    box-shadow:
-        inset 0 -16px 0 rgb(0 0 0 / 0.25),
-        0 16px 0 10px #33200f;
-    color: #0e1220;
-    font-size: 1.05rem;
+    border: 4px solid #7cc4f5;
+    background: #16213d;
+    font-size: 1.3rem;
     font-weight: 900;
-    line-height: 1.05;
-    text-align: center;
     text-transform: uppercase;
-    overflow-wrap: anywhere;
 }
-.product:nth-child(3n) {
-    height: 52%;
+.tray-floor {
+    background: radial-gradient(#fff 0, #7cc4f5 25%, #1b4a75 75%);
 }
-.product:nth-child(4n + 1) {
-    height: 88%;
-    margin-inline: 12%;
+.tray-wall,
+.tray-side {
+    border-top: 4px solid #7cc4f5;
+    background: #1b3557;
 }
-.product:nth-child(5n + 2) {
-    border-radius: 50% 50% 0 0;
-}
-.wall.tools {
-    grid-template-rows: 3fr 1fr;
-}
-.pegboard {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: center;
-    gap: 5%;
-    padding: 4%;
-    border: 10px solid #33200f;
-    background: radial-gradient(#6d4628 3px, transparent 4px) 0 0 / 28px 28px #d2a06a;
-}
-.pegboard svg {
-    width: 100%;
-    height: 80%;
-}
-.bench {
-    border-top: 22px solid #d99a3a;
+.tray-lid {
+    border: 4px solid #7cc4f5;
     background:
-        radial-gradient(circle at 50% 50%, #f2b84b 7px, transparent 8px) 0 0 / 25% 50%,
-        linear-gradient(90deg, #1d2a4a 97%, #0e1220 0) 0 0 / 25% 100%,
-        linear-gradient(#0e1220 6px, transparent 6px) 0 0 / 100% 50%;
+        linear-gradient(45deg, transparent 48%, #7cc4f5 48% 52%, transparent 52%) 0 0 / 40px 40px,
+        #16213d;
 }
-.wall.posters {
-    grid-template-columns: repeat(3, 1fr);
-    align-items: center;
+.visor {
+    background:
+        radial-gradient(circle, #f2b84b 6px, transparent 7px) 0 0 / 50% 100%,
+        #0e1220;
 }
-.poster {
-    height: 62%;
-    padding: 9%;
-    border: 12px solid #16181d;
-    background: #efe8d8;
+.page {
+    border: 3px solid var(--color-brand-orange);
+    background: repeating-linear-gradient(#fff 0 6px, #9aa3bd 6px 8px);
 }
-.poster:nth-child(2) {
-    height: 72%;
-    background: #1f3f8f;
+.lock {
+    border-radius: 6px;
+    background: radial-gradient(circle at 50% 40%, #0e1220 5px, #f2b84b 6px);
 }
-.poster svg {
+.stamp {
+    border: 4px solid #8a5a35;
+    border-radius: 50%;
+}
+
+/* The wall of TVs */
+.tv-floor {
+    background: linear-gradient(#1a1f38, #0b0f1a);
+}
+.tv-back,
+.tv-side {
+    background: repeating-linear-gradient(90deg, #12172a 0 96px, #0b0f1a 96px 100px);
+}
+.tv {
+    --c: #4b3a5e;
+}
+.tv:nth-child(3n) {
+    --c: #a04a22;
+}
+.tv:nth-child(3n + 1) {
+    --c: #2f5a63;
+}
+/* Two knobs beside the screen */
+.tv > .front {
+    background:
+        radial-gradient(circle, #e8ebf5 10px, transparent 11px) 100% 20% / 48px 90px no-repeat,
+        radial-gradient(circle, #e8ebf5 7px, transparent 8px) 100% 55% / 48px 90px no-repeat,
+        var(--c);
+}
+.screen {
+    overflow: hidden;
+    border-radius: 24px;
+    background: #101a33;
+    box-shadow: inset 0 0 0 5px #05070d;
+}
+.screen svg {
     width: 100%;
     height: 100%;
 }
-.wall.end {
-    place-items: start center;
-    padding-top: 9%;
+.screen.bars {
+    background: linear-gradient(
+        90deg,
+        #e8ebf5 0 14%,
+        #f2b84b 14% 28%,
+        #4a95c9 28% 43%,
+        #00b87c 43% 57%,
+        #6c63ff 57% 71%,
+        #f26522 71% 86%,
+        #22306b 86%
+    );
+}
+.screen.static {
+    background: var(--noise) 0 0 / 180px;
+    animation: noise 0.6s steps(4) infinite;
+}
+.screen.blue {
+    --c: transparent;
+    background: #c5c9ad;
+}
+.screen.code {
+    background: repeating-linear-gradient(#00b87c 0 5px, transparent 5px 20px) 20px 20px / 55% 100%
+        no-repeat #04120c;
+}
+.screen.test {
     background:
-        radial-gradient(circle at 50% 60%, #ffcf7a 0, rgb(255 180 80 / 0.25) 32%, transparent 60%),
-        repeating-linear-gradient(#80512f 0 66px, #5c3820 66px 70px);
+        radial-gradient(circle, transparent 34px, #e8ebf5 35px 39px, transparent 40px),
+        conic-gradient(#e8ebf5 25%, #22283f 0 50%, #e8ebf5 0 75%, #22283f 0) 0 0 / 40px 40px;
 }
-.wall.end .neon-sign {
-    padding: 0.5rem 1.5rem;
-    color: var(--color-brand-orange);
-    font-size: clamp(2rem, 7vw, 4rem);
+.screen.is-lost {
+    background: #1b2fd1;
+    animation: none;
 }
-/* Exhibits: a turning model on a plinth, under a lamp */
-.lamp {
-    background: #f2b84b;
-    clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
-}
-.spotlight {
-    background: linear-gradient(rgb(255 214 130 / 0.5), rgb(255 214 130 / 0.04));
-    clip-path: polygon(40% 12%, 60% 12%, 100% 100%, 0 100%);
-}
-.pool {
-    background: radial-gradient(closest-side, rgb(255 214 130 / 0.55), transparent);
-}
-.plinth {
-    border-top: 6px solid #fff;
-    background: repeating-linear-gradient(135deg, #f2b84b 0 26px, #16181d 26px 52px);
-}
-.plinth.shade {
-    filter: brightness(0.6);
-}
-.plinth-top {
-    background: #d8dcea;
-}
-.turntable {
-    width: 340px;
-    height: 560px;
-    animation: turntable 7s ease-in-out infinite alternate;
-}
-.turntable svg {
-    bottom: 92px;
-    height: 400px;
-}
-@keyframes turntable {
-    from {
-        transform: rotateY(-26deg);
-    }
-    to {
-        transform: rotateY(34deg);
-    }
-}
-
-/* Writing: looking down at a café table */
-.cafe {
+.screen.is-lost::after {
+    content: "No signal";
     position: absolute;
     inset: 0;
-    background:
-        radial-gradient(circle at 50% 40%, transparent 30%, rgb(10 5 2 / 0.75) 100%),
-        repeating-linear-gradient(90deg, transparent 0 148px, #3a2212 148px 153px),
-        repeating-linear-gradient(88deg, #8a5a35 0 18px, #7f5230 18px 40px, #8f6039 40px 58px);
+    display: grid;
+    place-content: center;
+    font-size: 1.6rem;
+    font-weight: 900;
+    text-transform: uppercase;
 }
-.cafe svg {
-    position: absolute;
-    filter: drop-shadow(14px 18px 10px rgb(0 0 0 / 0.45));
-}
-.cafe-cup {
-    top: 4%;
-    right: 6%;
-    width: clamp(110px, 21vw, 260px);
-    aspect-ratio: 1;
-}
-.cafe-glasses {
-    bottom: 26%;
-    left: 4%;
-    width: clamp(130px, 21vw, 270px);
-    aspect-ratio: 300 / 130;
-    rotate: -18deg;
-}
-.is-3d .stop-post .stop-card {
-    box-shadow: 6px 10px 26px rgb(0 0 0 / 0.5);
+.screen.is-lost svg {
+    display: none;
 }
 
 /* Contact: taking the headset off, back in a room with a desk */
@@ -648,7 +721,8 @@
     position: absolute;
     inset: 14% 5% 22%;
     display: grid;
-    place-content: center;
+    place-content: end center;
+    padding-bottom: 5vh;
     border: 10px solid #1c2338;
     border-radius: 44% 44% 40% 40% / 50% 50% 46% 46%;
     background: rgb(2 4 8 / var(--off, 0));
@@ -668,12 +742,12 @@
 /* The inside of the headset, padding at the bottom */
 .headset-shell {
     position: absolute;
-    inset: -12% -8% -10%;
+    inset: -14% -8% -10%;
     display: flex;
     justify-content: center;
     align-items: center;
     gap: 6%;
-    border-bottom: 46px solid #2b3350;
+    border-bottom: 54px solid #2b3350;
     border-radius: 0 0 40% 40% / 0 0 18% 18%;
     background: #05070d;
     transform-origin: 50% 0;
@@ -684,6 +758,51 @@
     border: 14px solid #1c2338;
     border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #26314f, #0a0e19 60%);
+}
+/* Daylight getting in under the headset */
+.headset-leak {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background:
+        radial-gradient(60% 34% at 50% 100%, rgb(255 214 150 / 0.95), transparent),
+        radial-gradient(16% 60% at 0 60%, rgb(255 190 120 / 0.55), transparent),
+        radial-gradient(16% 60% at 100% 60%, rgb(255 190 120 / 0.55), transparent);
+}
+.headset-hands {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+}
+.headset-hands svg {
+    width: min(36vw, 330px);
+    aspect-ratio: 300 / 420;
+    margin-inline: -4%;
+}
+@media (max-width: 767px) {
+    .headset-hands svg {
+        width: 44vw;
+        margin-bottom: 24vh;
+    }
+}
+.headset-hands svg:last-child {
+    scale: -1 1;
+}
+.headset-lids::before,
+.headset-lids::after {
+    content: "";
+    position: absolute;
+    inset: 0 -10% 50%;
+    background: #05070d;
+    border-radius: 0 0 50% 50% / 0 0 20% 20%;
+    transform: translateY(calc((var(--shut, 0) - 1) * 105%));
+}
+.headset-lids::after {
+    inset: 50% -10% 0;
+    border-radius: 50% 50% 0 0 / 20% 20% 0 0;
+    transform: translateY(calc((1 - var(--shut, 0)) * 105%));
 }
 .room {
     position: absolute;
@@ -709,19 +828,27 @@
         linear-gradient(#1c2338, #1c2338) 0 100% / 100% 16% no-repeat,
         linear-gradient(#f7a35c, #f2c48a 60%, #8fa3c9);
 }
-.room-poster {
-    top: 12%;
-    right: 5%;
-    width: clamp(90px, 14vw, 210px);
-    aspect-ratio: 3 / 4;
-    padding: 1%;
+/* Toys of the places you just visited */
+.room-shelf {
+    top: 15%;
+    right: 3%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    width: clamp(130px, 22vw, 320px);
+    padding: 0 6px;
     translate: calc(var(--look, 0) * -12px) 0;
-    border: 8px solid #16181d;
-    background: #efe8d8;
+    border-bottom: 14px solid #a86f42;
 }
-.room-poster svg {
-    width: 100%;
-    height: 100%;
+.room-shelf svg {
+    width: 19%;
+    aspect-ratio: 2 / 3;
+}
+.room-monster {
+    top: calc(var(--desk, 70%) - 102px);
+    left: 12%;
+    width: 76px;
+    height: 114px;
 }
 .room-desk {
     inset: var(--desk, 70%) 0 0;
@@ -741,6 +868,8 @@
     clip-path: polygon(38% 0, 62% 0, 62% 78%, 100% 78%, 100% 100%, 0 100%, 0 78%, 38% 78%);
 }
 .room-headset {
+    opacity: var(--landed, 1);
+    translate: 0 calc((1 - var(--landed, 1)) * -160px);
     top: calc(var(--desk, 70%) - 78px);
     right: 5%;
     width: 200px;
@@ -774,27 +903,10 @@
     background: #0b0f1a;
     pointer-events: none;
 }
-/* Sideways slips only: no flashing */
-.is-glitching .cafe {
-    animation: glitch 0.9s steps(1) infinite;
-}
-@keyframes glitch {
-    0%,
-    100% {
-        translate: 0;
-    }
-    20% {
-        translate: -18px 0;
-    }
-    35% {
-        translate: 12px 4px;
-    }
-    60% {
-        translate: -6px -3px;
-    }
-    80% {
-        translate: 22px 0;
-    }
+/* Eyes adjusting after the headset */
+.is-3d .stop-contact .stop-card,
+.room {
+    filter: var(--focus, none);
 }
 
 /* Street life */
@@ -833,7 +945,6 @@
     }
 }
 .steam {
-    position: absolute;
     width: 90px;
     height: 90px;
     margin: -90px 0 0 -45px;
@@ -882,7 +993,7 @@
     .is-3d .stop-company {
         font-size: 1.6rem;
     }
-    .is-3d .paper-story {
+    .is-3d .channel-story {
         font-size: 0.8rem;
     }
     .is-3d .contact-form textarea {

@@ -30,23 +30,19 @@
                     </div>
                     <div class="city-world" data-world>
                         <div class="city-road"><div data-road></div></div>
-                        <div class="scene scene-towers" data-scene="towers"></div>
-                        <div class="scene scene-street" data-scene="street"></div>
-                        <div class="scene scene-shop" data-scene="shop"></div>
                     </div>
                     <div class="city-rain"></div>
-                    <div class="cafe" data-table>
-                        <svg class="cafe-cup"><use href="#prop-cup" /></svg>
-                        <svg class="cafe-glasses"><use href="#prop-glasses" /></svg>
-                    </div>
                     <div class="room">
                         <div class="room-window"></div>
-                        <div class="room-poster">
-                            <svg><use href="#landmark-monster" /></svg>
+                        <div class="room-shelf">
+                            {% for toy in ["arcade", "jar", "headset", "bank", "servers"] %}
+                            <svg><use href="#landmark-{{ toy }}" /></svg>
+                            {% endfor %}
                         </div>
                         <div class="room-desk"></div>
                         <svg class="room-headset"><use href="#prop-headset" /></svg>
                         <div class="room-mug"></div>
+                        <svg class="room-monster"><use href="#landmark-monster" /></svg>
                     </div>
                     <div class="city-fade" data-fade></div>
                     <ul data-products hidden>
@@ -91,7 +87,7 @@
                         data-district="Projects"
                     >
                         <article class="stop-card">
-                            <p class="stop-duration">On the shelf</p>
+                            <p class="stop-duration">Drive {{ loop.index }}</p>
                             <h2 class="stop-company">
                                 <a
                                     href="{% if project.data.link %}{{ project.data.link }}{% else %}{{ project.url | url }}{% endif %}"
@@ -107,9 +103,9 @@
                     {% endfor %} {% for post in posts %}
                     <li class="stop stop-post" data-stop data-label="Read" data-district="Writing">
                         <article class="stop-card">
-                            <p class="paper-masthead">The Bullrich Times</p>
-                            <p class="paper-date">
-                                <span>{{ post.date | dateFilter }}</span><span>Late edition</span>
+                            <p class="channel">
+                                <span>Channel {{ loop.index }}</span
+                                ><span>{{ post.date | dateFilter }}</span>
                             </p>
                             <h2 class="stop-headline">
                                 <a
@@ -117,7 +113,7 @@
                                     >{{ post.data.title }}</a
                                 >
                             </h2>
-                            <p class="paper-story">
+                            <p class="channel-story">
                                 {% if post.data.isCodingBull %}{{ post.data.description | striptags
                                 | truncate(200) }}{% else %}{{ post.templateContent | excerpt }}{%
                                 endif %}
@@ -166,9 +162,15 @@
                     </li>
                 </ol>
 
-                <div class="headset" data-headset aria-hidden="true">
-                    <div class="headset-view" data-goggles><p data-notice>Disconnecting</p></div>
+                <div class="headset" aria-hidden="true">
+                    <div class="headset-lids" data-lids></div>
+                    <div class="headset-view" data-goggles><p>Remove headset</p></div>
                     <div class="headset-shell" data-shell><i></i><i></i></div>
+                    <div class="headset-leak" data-leak></div>
+                    <div class="headset-hands" data-hands>
+                        <svg><use href="#prop-hand" /></svg>
+                        <svg><use href="#prop-hand" /></svg>
+                    </div>
                 </div>
 
                 <div class="journey-hud">

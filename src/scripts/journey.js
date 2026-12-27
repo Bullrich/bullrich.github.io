@@ -1,6 +1,7 @@
 // Scroll-driven CSS 3D city for /journey. Without this script the page is a plain list.
-// Each district has its own scene: a street of landmarks, a workshop, a café table with the
-// papers, and the desk you find when you take the headset off.
+// It is one long camera shot: down a street with a building per job, through the doors of the HQ
+// into a server room with a drive per project, up to a wall of TVs with a channel per post. Then
+// the headset comes off, and the contact form is on a monitor on the desk.
 // Scrolling picks the stop; the move to it then plays on its own, so it never rests halfway.
 (() => {
     const root = document.querySelector("[data-journey]");
@@ -10,23 +11,24 @@
     const view = root.firstElementChild;
     const stops = [...root.querySelectorAll("[data-stop]")];
     const [city, world, road, fade] = ["city", "world", "road", "fade"].map(find);
-    const [canvas, table, map, yearLabel] = ["matrix", "table", "map", "year-label"].map(find);
+    const [canvas, map, yearLabel] = ["matrix", "map", "year-label"].map(find);
     const [tiltButton, form] = ["tilt", "contact"].map(find);
-    const [goggles, shell] = ["goggles", "shell"].map(find);
-    const scenes = Object.fromEntries(
-        [...root.querySelectorAll("[data-scene]")].map(node => [node.dataset.scene, node])
+    const [goggles, shell, hands, leak, lids] = ["goggles", "shell", "hands", "leak", "lids"].map(
+        find
     );
     const hud = map.parentElement;
     const navbar = document.getElementById("navbar");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
     const CAMERA = 700; // the CSS perspective of .city: how far the camera is from z = 0
+    const EYE = 280; // eye height
     const DEPTH = 1400; // how far away a card starts
-    const SPACING = 520; // distance between two towers on the same side
-    const TRAVEL = SPACING * 2; // how far the street moves from one stop to the next
-    const BAY = 900; // length of one section of the workshop, and the walk between two exhibits
+    const STREET = 1000; // width of the street
+    const BLOCK = 1300; // from one company building to the next
+    const HALL = 330; // from the middle of the server room to the racks
+    const AISLE = 800; // from one project's rack to the next
+    const TURN = Math.PI / 180;
     const NEON = ["orange", "purple", "green"].map(name => `var(--color-brand-${name})`);
-    const SCENES = { Work: "street", Projects: "shop", Writing: "table", Contact: "room" };
 
     const clamp = value => Math.min(1, Math.max(0, value));
     const ease = value => value * value * (3 - 2 * value);
@@ -42,10 +44,11 @@
     const firstStop = name => districts.find(district => district.name === name)?.first ?? 0;
 
     let size = {}; // measurements taken in setup()
-    let towers = [];
-    let props = []; // landmarks and steam: fixed places along the first street
-    let bays = [];
-    let displays = []; // everything belonging to one exhibit, with its place in the hall
+    let things = []; // everything in the world, with its place, so far-off things can be hidden
+    let drives = [];
+    let screens = [];
+    let hq;
+    let poses = []; // where the camera stands and looks at each stop
     let frame = 0;
     let position = null; // where the camera is, in stops
     let target = 0; // the stop it is heading for
@@ -55,7 +58,7 @@
     let turnedAt = { raw: 0, direction: 1 }; // scroll position and direction, for picking a stop
     const look = { x: 0, y: 0 }; // where the visitor is looking, -1 to 1
 
-    // ---------- Building the scenes ----------
+    // ---------- Building the world ----------
 
     const element = (parent, className, text = "") => {
         const node = parent.appendChild(document.createElement("div"));
@@ -72,6 +75,26 @@
         return node;
     };
 
+    // A solid block with its bottom centre at x, y, z (z is its front)
+    const box = (parent, className, [x, y, z], [w, h, d]) => {
+        const node = element(parent, `solid ${className}`);
+        node.style.transform = `translate3d(${x}px, ${y}px, ${z}px)`;
+        panel(node, "front", w, h, [0, 0, 0]);
+        panel(node, "side", d, h, [-w / 2, 0, -d / 2], "rotateY(-90deg)");
+        panel(node, "side", d, h, [w / 2, 0, -d / 2], "rotateY(90deg)");
+        panel(node, "top", w, d, [0, -h, 0], "rotateX(90deg)");
+        return node;
+    };
+
+    // Put something in the world and remember where it is along the way
+    const place = (className, x, z, turn = 0) => {
+        const node = element(world, `thing ${className}`);
+        node.style.transform = `translate3d(${x}px, 0, ${z}px) rotateY(${turn}deg)`;
+        const thing = { node, z };
+        things.push(thing);
+        return thing;
+    };
+
     // A drawing stacked in layers, which gives it real thickness
     const carve = (parent, landmark) => {
         for (let layer = size.narrow ? 6 : 10; layer >= 0; layer--) {
@@ -82,19 +105,26 @@
         }
     };
 
-    // How far landmarks and exhibits stand from the middle. On narrow screens this keeps the
-    // whole sign on screen
-    const statueOffset = () =>
-        size.wide ? size.street / 2 - 190 : Math.min(60, (size.width / 2 - 130) / 0.73);
+    // The blue square monster, in blocks. Its front is at z = 0
+    const monster = (parent, position, scale) => {
+        const node = element(parent, "monster");
+        node.style.transform = `translate3d(${position.map(value => `${value}px`).join()}) scale3d(${scale}, ${scale}, ${scale})`;
+        const head = box(node, "blue", [-20, -124, 0], [110, 56, 70]);
+        panel(head, "eye", 10, 10, [-31, -31, 1]);
+        panel(head, "eye", 11, 11, [9, -31, 1]);
+        box(node, "blue", [0, -14, 0], [70, 110, 70]);
+        box(node, "blue", [55, -14, -10], [40, 30, 50]);
+        box(node, "blue", [-27, 0, 0], [15, 14, 70]);
+        box(node, "blue", [27, 0, 0], [15, 14, 70]);
+        panel(node, "arm", 23, 28, [16, -92, 2]);
+    };
 
-    // On narrow screens they float like holograms, clear of the card below. The lift puts the
-    // top just under the edge of the screen (0.73 is the scale at rest)
-    const statueLift = () =>
-        size.wide ? 0 : Math.max(0, size.ground - 560 + (size.height * 0.52 - 8) / 0.73);
+    // ---------- The street ----------
 
-    // Two rows of towers. Each has a front, a wall along the street and a roof; some have a
-    // second, narrower block on top.
-    function buildTowers() {
+    const jobZ = i => -900 - i * BLOCK;
+    const sideOf = i => (i % 2 ? 1 : -1);
+
+    function buildStreet(jobs, end) {
         const signs = [
             ...new Set(
                 [...root.querySelectorAll(".stop-tech li")].flatMap(li =>
@@ -102,145 +132,268 @@
                 )
             ),
         ].filter(text => text.length <= 12);
-        const perSide = size.narrow ? 6 : 10;
 
-        towers = Array.from({ length: perSide * 2 }, (_, i) => {
-            const side = i % 2 ? 1 : -1;
-            const height = 260 + ((i * 173) % 420);
-            const width = 180 + ((i * 67) % 120);
-            const node = element(scenes.towers, "tower");
+        jobs.forEach((stop, i) => {
+            const side = sideOf(i);
+            const { node } = place("building", (side * STREET) / 2, jobZ(i), -side * 90);
             node.style.setProperty("--neon", NEON[i % 3]);
-
-            const block = (inset, bottom, w, h, depth) => {
-                const x = side * inset;
-                panel(node, "windows", w, h, [x + (side * w) / 2, bottom, -inset]);
-                const wall = [x, bottom, -inset - depth / 2];
-                panel(node, "windows shade", depth, h, wall, `rotateY(${-side * 90}deg)`);
-                const roof = [x + (side * w) / 2, bottom - h, -inset];
-                panel(node, "roof", w, depth, roof, "rotateX(90deg)");
-            };
-            block(0, 0, width, height, 360);
-            if (i % 4 < 2) block(35, -height, width - 60, 150, 240);
-
-            const sign = element(node, "sign", signs[i % signs.length]);
-            sign.style.transform = `translate3d(${side < 0 ? 4 : -54}px, ${-height * 0.85}px, 6px)`;
-            return { node, side, slot: Math.floor(i / 2), perSide };
+            box(node, "office", [0, 0, 0], [620, 740, 420]);
+            panel(node, "entrance", 560, 190, [0, 0, 3]);
+            box(node, "canopy", [0, -190, 70], [600, 18, 68]);
+            const landmark = element(node, "landmark");
+            landmark.style.transform = "translateZ(98px)";
+            carve(landmark, stop.dataset.landmark);
+            const sign = element(node, "neon-sign company-sign", stop.dataset.company);
+            sign.style.transform = "translate3d(-50%, -690px, 30px)";
         });
-    }
 
-    function buildStreet() {
-        props = [];
-        const add = (className, at, x, z = 0, turn = 0) => {
-            const node = element(scenes.street, className);
-            props.push({ node, at, x, z, turn });
-            return node;
-        };
-        stops.forEach((stop, i) => {
-            const { landmark, company } = stop.dataset;
-            if (!company) return;
-            const side = i % 2 ? 1 : -1;
-            // On narrow screens the offset keeps the whole sign on screen
-            const x = statueOffset();
-            const node = add("landmark", i, side * x, -260, -side * (size.wide ? 28 : 14));
-            carve(node, landmark);
-            element(node, "neon-sign", company);
-        });
-        for (let at = 0.3; at < firstStop("Projects"); at += 1.7) {
-            add("steam", at, (at % 2 > 1 ? 1 : -1) * size.street * 0.3);
+        // Ordinary towers fill the gaps on both sides
+        const gap = size.narrow ? 640 : 470;
+        let n = 0;
+        for (const side of [-1, 1]) {
+            for (let z = 300; z > end + 500; z -= gap) {
+                // Towers reach 360 back from z; leave room for the company buildings
+                const taken = jobs.some(
+                    (_, i) => sideOf(i) === side && z - 360 < jobZ(i) + 330 && z > jobZ(i) - 330
+                );
+                if (taken) continue;
+                n++;
+                const height = 300 + ((n * 173) % 460);
+                const width = 180 + ((n * 67) % 120);
+                const { node } = place("tower", (side * STREET) / 2, z);
+                node.style.setProperty("--neon", NEON[n % 3]);
+                const block = (inset, bottom, w, h, depth) => {
+                    const x = side * inset;
+                    panel(node, "windows", w, h, [x + (side * w) / 2, bottom, -inset]);
+                    const wall = [x, bottom, -inset - depth / 2];
+                    panel(node, "windows shade", depth, h, wall, `rotateY(${-side * 90}deg)`);
+                };
+                block(0, 0, width, height, 360);
+                if (n % 3 === 0) block(35, -height, width - 60, 150, 240);
+                if (n % 2) {
+                    const sign = element(node, "sign", signs[n % signs.length]);
+                    sign.style.transform = `translate3d(${side < 0 ? 4 : -54}px, ${-height * 0.85}px, 6px)`;
+                }
+            }
+        }
+        for (let z = -200; z > end + 600; z -= 1100) {
+            place("steam", ((z / 100) % 2 ? 1 : -1) * 260, z);
         }
     }
 
-    // The shop front stands at z = 0 of its scene, with a hall of workshop bays behind it
-    function buildShop() {
-        const { width, height, ground, narrow, wide } = size;
-        const shop = scenes.shop;
-        const hall = { w: narrow ? 560 : Math.min(1300, width), h: height * 1.15 };
-        const products = listItems("products");
-        const posters = stops.filter(stop => stop.dataset.company);
-        const exhibits = stops.filter(stop => stop.dataset.district === "Projects");
-        const count = exhibits.length + 2;
+    // ---------- Blue Square Monster HQ, across the end of the street ----------
 
-        const decorate = (wall, kind, seed) => {
-            if (kind === "shelves") {
-                for (let i = 0; i < 15; i++) {
-                    const name = products[(seed * 7 + i) % products.length];
-                    element(wall, "product", name).style.setProperty(
-                        "--neon",
-                        NEON[(i + seed) % 3]
-                    );
-                }
-            } else if (kind === "tools") {
-                element(wall, "pegboard").innerHTML =
-                    '<svg><use href="#prop-tools" /></svg><svg><use href="#prop-tools" /></svg>';
-                element(wall, "bench");
-            } else {
-                for (let i = 0; i < 3; i++) {
-                    const { landmark } = posters[(seed * 3 + i) % posters.length].dataset;
-                    element(wall, "poster").innerHTML =
-                        `<svg><use href="#landmark-${landmark}" /></svg>`;
-                }
+    function buildHq(z) {
+        const thing = place("hq", 0, z);
+        const { node } = thing;
+        const doors = [-1, 1].map(side => panel(node, "door", 150, 430, [side * 75, 0, -8]));
+        panel(node, "hq-front", 2200, 860, [0, 0, 0]);
+        const sign = element(node, "neon-sign hq-sign", "Blue Square Monster");
+        sign.style.transform = "translate3d(-50%, -600px, 14px)";
+        box(node, "plinth", [0, -860, 0], [420, 40, 200]);
+        monster(node, [0, -900, -40], 2.2);
+        return { ...thing, doors };
+    }
+
+    // ---------- The server room ----------
+
+    // Small models that sit inside the drives, made of blocks
+    const models = {
+        robot(node) {
+            box(node, "white", [-16, 0, 6], [14, 26, 20]);
+            box(node, "white", [16, 0, 6], [14, 26, 20]);
+            box(node, "green", [0, -26, 10], [64, 44, 34]);
+            const head = box(node, "green", [0, -74, 16], [84, 50, 44]);
+            panel(head, "visor", 64, 24, [0, -14, 1]);
+            box(node, "orange", [0, -124, 0], [8, 18, 8]);
+            panel(node, "page", 40, 38, [-19, -24, 38], "rotateY(24deg)");
+            panel(node, "page", 40, 38, [19, -24, 38], "rotateY(-24deg)");
+        },
+        cube(node) {
+            const safe = box(node, "purple", [0, -14, 45], [96, 96, 90]);
+            panel(safe, "lock", 30, 36, [0, -28, 1]);
+            box(node, "orange", [-86, -70, 10], [22, 22, 22]);
+            box(node, "green", [84, -30, 30], [18, 18, 18]);
+            box(node, "gold", [62, -128, 0], [16, 16, 16]);
+            box(node, "white", [0, 0, 20], [40, 14, 40]);
+        },
+        splitter(node) {
+            const coin = box(node, "gold", [0, -92, 14], [58, 58, 14]);
+            panel(coin, "stamp", 30, 30, [0, -14, 1]);
+            box(node, "orange", [0, -58, 12], [12, 34, 12]);
+            box(node, "orange", [0, -46, 12], [172, 12, 12]);
+            for (const x of [-80, 0, 80]) {
+                if (x) box(node, "orange", [x, -36, 12], [12, 10, 12]);
+                box(node, "gold", [x, 0, 16], [36, 36, 14]);
             }
-        };
+        },
+        crate(node) {
+            box(node, "gold", [0, 0, 40], [100, 84, 80]);
+        },
+    };
 
-        const kinds = ["shelves", "tools", "posters"];
-        bays = Array.from({ length: count }, (_, k) => {
-            const node = element(shop, "bay");
-            node.style.transform = `translateZ(${-k * BAY}px)`;
-            panel(node, "bay-floor", hall.w, BAY, [0, 0, 0], "rotateX(90deg)");
-            panel(node, "bay-ceiling", hall.w, BAY, [0, -hall.h, 0], "rotateX(90deg)");
+    const rackZ = (hqZ, k) => hqZ - 750 - k * AISLE;
+
+    function buildServers(hqZ, projects, end) {
+        const names = listItems("products");
+        const bays = Math.ceil((hqZ - end) / AISLE);
+        const height = 620;
+        for (let k = 0; k < bays; k++) {
+            const near = hqZ - 10 - k * AISLE;
+            const length = Math.min(AISLE, near - end);
+            const { node } = place("bay", 0, near);
+            panel(node, "bay-floor", HALL * 2, length, [0, -2, 0], "rotateX(90deg)");
+            panel(node, "bay-ceiling", HALL * 2, length, [0, -height, 0], "rotateX(90deg)");
             for (const side of [-1, 1]) {
-                const kind = kinds[(k + (side > 0 ? 1 : 0)) % 3];
-                const at = [(side * hall.w) / 2, 0, -BAY / 2];
-                const wall = panel(
-                    node,
-                    `wall ${kind}`,
-                    BAY,
-                    hall.h,
-                    at,
-                    `rotateY(${-side * 90}deg)`
-                );
-                decorate(wall, kind, k * 2 + (side > 0 ? 1 : 0));
+                const at = [side * HALL, 0, -length / 2];
+                const wall = panel(node, "racks", length, height, at, `rotateY(${-side * 90}deg)`);
+                for (let i = 0; i < 24; i++) {
+                    const name = names[(i * 5 + k * 7 + (side > 0 ? 3 : 0)) % names.length];
+                    const unit = element(wall, "unit", i % 3 ? "" : name);
+                    unit.style.setProperty("--neon", NEON[(i + k) % 3]);
+                }
             }
-            panel(node, "beam", hall.w, 46, [0, -hall.h + 46, 0]);
-            return node;
+        }
+
+        drives = projects.map((stop, k) => {
+            const side = sideOf(stops.indexOf(stop));
+            const { node } = place("drive", side * (HALL - 2), rackZ(hqZ, k), -side * 90);
+            // The tray grows out of the rack, open at the top, with a lid hinged at the back
+            const tray = element(node, "solid tray");
+            panel(tray, "tray-floor", 300, 250, [0, -112, 250], "rotateX(90deg)");
+            panel(tray, "tray-wall", 300, 70, [0, -110, 4]);
+            for (const x of [-150, 150]) {
+                panel(tray, "tray-side", 250, 70, [x, -110, 125], "rotateY(90deg)");
+            }
+            const front = panel(tray, "tray-front", 300, 70, [0, -110, 250]);
+            front.textContent = stop.querySelector("h2").textContent.trim();
+            const model = element(node, "solid model");
+            (models[stop.dataset.landmark] ?? models.crate)(model);
+            const lid = panel(node, "tray-lid", 300, 250, [0, -182, 6]);
+            return { tray, model, lid, at: stops.indexOf(stop) };
         });
-        const end = panel(shop, "wall end", hall.w, hall.h, [0, 0, -count * BAY]);
-        element(end, "neon-sign", "Always building");
+    }
 
-        displays = exhibits.map((stop, i) => {
-            const index = stops.indexOf(stop);
-            const side = index % 2 ? 1 : -1;
-            const x = side * Math.min(statueOffset(), hall.w / 2 - 200);
-            const z = -1060 - i * BAY;
-            const group = element(shop, "bay");
-            panel(group, "spotlight", 420, hall.h, [x, 0, z - 60]);
-            panel(group, "pool", 460, 300, [x, -2, z + 150], "rotateX(90deg)");
-            panel(group, "lamp", 150, 60, [x, -hall.h + 110, z - 50]);
+    // ---------- The wall of TVs ----------
 
-            const lift = statueLift();
-            const node = element(group, "landmark exhibit");
-            node.style.transform = `translate3d(${x}px, ${-lift}px, ${z}px) rotateY(${-side * 20}deg)`;
-            panel(node, "plinth", 280, 90, [170, 560, 70]);
-            for (const edge of [-1, 1]) {
-                panel(
-                    node,
-                    "plinth shade",
-                    220,
-                    90,
-                    [170 + edge * 140, 560, -40],
-                    "rotateY(90deg)"
+    function buildTvs(z, room) {
+        const { node } = place("tvs", 0, z);
+        const height = 900;
+        panel(node, "tv-floor", 2000, room, [0, 0, room], "rotateX(90deg)");
+        panel(node, "tv-back", 2000, height, [0, 0, -140]);
+        for (const side of [-1, 1]) {
+            panel(
+                node,
+                "tv-side",
+                room + 140,
+                height,
+                [side * 1000, 0, room / 2 - 70],
+                `rotateY(${-side * 90}deg)`
+            );
+        }
+        const shows = ["bars", "static", "blue", "code", "static", "test"];
+        screens = [];
+        const columns = size.narrow ? [-1, 0, 1] : [-2, -1, 0, 1, 2];
+        columns.forEach((column, i) => {
+            for (let row = 0; row < 3; row++) {
+                const wobble = ((i * 37 + row * 53) % 40) - 20;
+                const at = [column * 330 + wobble / 2, -20 - row * 262, wobble];
+                const tv = box(node, "tv", at, [306, 244, 120]);
+                const show = shows[(i * 2 + row * 5) % shows.length];
+                const screen = panel(tv, `screen ${show}`, 236, 188, [-18, -28, 1]);
+                if (show === "blue") {
+                    screen.innerHTML = '<svg><use href="#landmark-monster" /></svg>';
+                }
+                screens.push(screen);
+            }
+        });
+        // They lose signal in a scattered order
+        screens.sort((a, b) => ((screens.indexOf(a) * 7) % 5) - ((screens.indexOf(b) * 7) % 5));
+    }
+
+    // ---------- Where the camera stands ----------
+
+    // Stand at "eye" and look so that "focus" shows up right/up pixels from the middle
+    function aim(eye, focus, right, up) {
+        const ahead = eye.z - focus.z;
+        const across = focus.x - eye.x;
+        const yaw = Math.atan2(across, ahead) - Math.atan(right / CAMERA);
+        const pitch =
+            Math.atan2(focus.h - eye.h, Math.hypot(ahead, across)) - Math.atan(up / CAMERA);
+        return { ...eye, yaw: yaw / TURN, pitch: pitch / TURN };
+    }
+
+    function buildWorld() {
+        const of = name => stops.filter(stop => stop.dataset.district === name);
+        const jobs = of("Work");
+        const projects = of("Projects");
+        const hqZ = jobZ(jobs.length - 1) - 1800;
+        const hallEnd = rackZ(hqZ, projects.length - 1) - 550;
+        const room = 1000;
+        const tvZ = hallEnd - room;
+
+        things.forEach(({ node }) => node.remove());
+        things = [];
+        buildStreet(jobs, hqZ);
+        hq = buildHq(hqZ);
+        buildServers(hqZ, projects, hallEnd);
+        buildTvs(tvZ, room);
+        Object.assign(size, { hqZ, hallEnd });
+
+        const cardBottom = size.height - hud.offsetHeight - 30;
+        const aside = Math.min(300, size.width * 0.2);
+        poses = stops.map((stop, i) => {
+            const side = sideOf(i);
+            // Beside the card on wide screens, in the space above it on others
+            const free = Math.max(120, cardBottom - stop.offsetHeight);
+            const right = size.wide ? side * aside : 0;
+            const up = size.wide ? 24 : size.height * 0.52 - free / 2;
+            const { district } = stop.dataset;
+            if (district === "Work") {
+                const eye = { x: -side * 340, h: EYE, z: jobZ(i) + (size.wide ? 430 : 760) };
+                return aim(
+                    eye,
+                    { x: (side * STREET) / 2, h: size.wide ? 440 : 510, z: jobZ(i) },
+                    right,
+                    up
                 );
             }
-            panel(node, "plinth-top", 280, 220, [170, 470, 70], "rotateX(90deg)");
-            carve(element(node, "turntable"), stop.dataset.landmark);
-            return { group, z };
+            if (district === "Projects") {
+                const z = rackZ(hqZ, i - jobs.length);
+                const eye = {
+                    x: -side * (size.wide ? 210 : 290),
+                    h: 430,
+                    z: z + (size.wide ? 270 : 330),
+                };
+                return aim(eye, { x: side * (HALL - 125), h: 175, z }, right, up);
+            }
+            // Drift a little from one channel to the next
+            const drift = [-50, 50, 0][i % 3];
+            return { x: drift, h: 380, z: tvZ + 930 - Math.abs(drift), yaw: drift / 25, pitch: 0 };
         });
+    }
 
-        const front = panel(shop, "shop-front", width * 1.8, height * 1.35, [0, 0, 0]);
-        front.style.setProperty("--door", `${narrow ? 130 : 210}px`);
-        front.style.setProperty("--door-height", `${ground + height * 0.22}px`);
-        const sign = element(shop, "neon-sign shop-sign", "The workshop");
-        sign.style.transform = `translate3d(-50%, ${-ground - height * 0.38}px, 12px)`;
+    // The camera between two stops: turn to face the way ahead, travel, then turn to the next thing
+    function cameraAt(position) {
+        const from = poses[Math.floor(position)];
+        const to = poses[Math.ceil(position)];
+        const t = position - Math.floor(position);
+        const travel = ease(clamp((t - 0.1) / 0.8));
+        const mix = (a, b, amount) => a + (b - a) * amount;
+        const away = 1 - ease(clamp(t / 0.36));
+        const back = ease(clamp((t - 0.64) / 0.36));
+        // Walk through the HQ doors in the middle, not at an angle
+        const middle = from.z > size.hqZ && to.z < size.hqZ;
+        const x = middle
+            ? from.x * (1 - ease(clamp(t / 0.4))) + to.x * back
+            : mix(from.x, to.x, travel);
+        return {
+            x,
+            h: middle ? mix(EYE, to.h, back) : mix(from.h, to.h, travel),
+            z: mix(from.z, to.z, travel),
+            yaw: from.yaw * away + to.yaw * back,
+            pitch: from.pitch * away + to.pitch * back,
+        };
     }
 
     // ---------- Falling code on the monitor ----------
@@ -288,9 +441,12 @@
     // How long the step between two neighbouring stops takes, in ms
     function duration({ from, to }) {
         const arrival = Math.max(from, to);
-        const index = districts.findIndex(({ first }) => first === arrival);
-        if (index < 1) return 1000;
-        return index === districts.length - 1 ? 3400 : 2000;
+        const { district } = stops[arrival].dataset;
+        const enters = firstStop(district) === arrival;
+        if (district === "Contact") return 6000;
+        if (district === "Writing") return enters ? 2800 : 900;
+        if (district === "Projects") return enters ? 5000 : 2800;
+        return 2400;
     }
 
     // Play the current step, and start the next one if there is further to go
@@ -317,7 +473,7 @@
             position = move.to;
             move = null;
         } else {
-            position = move.from + (move.to - move.from) * ease(move.progress);
+            position = move.from + (move.to - move.from) * move.progress;
         }
     }
 
@@ -339,70 +495,96 @@
                 return;
             }
             if (district === "Writing") {
-                // Each paper spins in, then stays on the pile under the next one
-                const landed = ease(clamp(1.6 - distance * 1.6));
-                const rest = [-3, 4, -2, 5][(i - papers) % 4];
-                const shift = Math.min(1, Math.max(0, -distance)) * ((i - papers) % 2 ? 1 : -1);
-                style.top = `${cardTop / 2}px`;
-                style.transform = `translate3d(calc(-50% + ${shift * size.width * 0.06}px), calc(-50% - ${
-                    Math.abs(shift) * 26
-                }px), ${i - papers}px) rotate(${rest - (1 - landed) * 720}deg) scale(${0.04 + landed * 0.96})`;
-                style.opacity = scene === "table" ? clamp(landed * 5) : 0;
+                // The big TV: channels change in place, through a burst of static
+                const arriving = i === papers && distance > 0;
+                const leaving = i === stops.length - 2 && distance < 0;
+                const on = arriving ? clamp(1 - distance * 6) : near < 0.5 || leaving ? 1 : 0;
+                style.transform = `translate(-50%, ${size.wide ? "-50%" : "-100%"})`;
+                style.opacity = scene === "room" ? 0 : on;
+                style.setProperty("--static", arriving ? 0 : clamp(near * (leaving ? 9 : 3)));
+                stop.classList.toggle("is-lost", leaving && near > 0.1);
                 return;
             }
 
             // Job and project cards keep to the side opposite their landmark
             const side = landmark && i % 2 ? -1 : 1;
-            const passed = Math.max(0, -distance);
-            const aside = size.wide ? Math.min(300, size.width * 0.2) : 0;
-            const x = side * (aside + passed * size.width * 0.9);
-            const z = distance > 0 ? -distance * DEPTH : passed * 300;
-            style.transform = `translate3d(calc(-50% + ${x}px), ${
+            const x = side * (size.wide ? Math.min(300, size.width * 0.2) : 0);
+            const z = distance > 0 ? -distance * DEPTH : 0;
+            style.transform = `translate3d(calc(-50% + ${x - side * Math.max(0, -distance) * 500}px), ${
                 size.wide ? "-50%" : "-100%"
-            }, ${z}px) rotateY(${-side * Math.min(1, near) * 18}deg)`;
+            }, ${z}px)`;
             // Only the current card shows: the next one appears once this one has gone
-            style.opacity = clamp(1 - near * (distance > 0 ? 6 : 2.2));
+            style.opacity = clamp(1 - near * (distance > 0 ? 7 : 5));
         });
     }
 
-    function renderTowers(travel) {
-        towers.forEach(({ node, side, slot, perSide }) => {
-            // Towers loop: one that passes the camera returns at the far end of the street
-            const length = perSide * SPACING;
-            const z =
-                ((slot * SPACING + (side > 0 ? SPACING / 2 : 0) + travel) % length) - length + 500;
-            node.style.transform = `translate3d(${(side * size.street) / 2}px, 0, ${z}px)`;
-            // Fade the faces, not the tower: opacity on the parent would flatten its 3D
-            node.style.setProperty("--fade", clamp((z + length - 500) / 900));
-        });
-        road.style.transform = `translateY(${travel % 400}px)`;
-    }
-
-    function renderStreet(position) {
-        props.forEach(({ node, at, x, z: offset, turn }) => {
-            const z = (position - at) * TRAVEL + offset;
-            const hidden = z > 420 || z < -3600;
+    // Hide what is behind the camera or too far off, and fade in what is coming up
+    function renderThings(eye) {
+        things.forEach(({ node, z }) => {
+            const ahead = eye.z - z;
+            const indoors = z <= size.hqZ - 10;
+            const hidden =
+                ahead < (indoors ? -1100 : -900) ||
+                (!indoors && ahead > 4000) ||
+                (indoors && eye.z > size.hqZ + 1500) ||
+                (!indoors && eye.z < size.hqZ);
             node.style.display = hidden ? "none" : "";
-            if (hidden) return;
-            const lift = node.classList.contains("landmark") ? statueLift() : 0;
-            node.style.transform = `translate3d(${x}px, ${-lift}px, ${z}px) rotateY(${turn}deg)`;
-            node.style.setProperty("--fade", clamp((z + 3600) / 1200));
+            if (!hidden)
+                node.style.setProperty("--fade", indoors ? 1 : clamp((4000 - ahead) / 900));
+        });
+
+        const open = ease(clamp((1250 - eye.z + size.hqZ) / 650));
+        hq.doors.forEach((door, i) => {
+            door.style.translate = `${(i ? 1 : -1) * open * 150}px 0`;
+        });
+
+        // Slide the drive out, lift the lid, then raise what is inside
+        drives.forEach(({ tray, model, lid, at }) => {
+            const near = Math.abs(position - at);
+            const out = ease(clamp((0.34 - near) / 0.16));
+            const up = ease(clamp((0.2 - near) / 0.14));
+            tray.style.transform = `scaleZ(${Math.max(0.01, out)})`;
+            lid.style.transform = `translate3d(0, -182px, ${6 * out}px) rotateX(${-90 + up * 105}deg) scaleY(${Math.max(0.01, out)})`;
+            model.style.display = up > 0.02 ? "" : "none";
+            model.style.transform = `translate3d(0, ${-114 - up * 14}px, ${125}px) scale3d(${up}, ${up}, ${up})`;
         });
     }
 
-    // Taking the headset off: goggles close in, the picture dies, then the shell lifts away
+    // Taking the headset off. The signal goes, the goggles close in, hands come up and grip the
+    // headset, it comes away from the face and lets the room in, and the eyes adjust.
     function renderHeadset(progress) {
-        const closing = ease(clamp(progress / 0.3));
-        const off = clamp((progress - 0.34) / 0.12);
-        const lifting = clamp((progress - 0.52) / 0.42);
-        const visible = progress > 0 && progress < 1;
-        goggles.style.display = visible && progress < 0.5 ? "" : "none";
-        goggles.style.transform = `scale(${3.2 - closing * 2.2})`;
-        goggles.style.setProperty("--off", off);
-        goggles.firstElementChild.style.opacity = closing * (1 - off);
-        shell.style.display = visible && progress >= 0.5 ? "" : "none";
-        shell.style.transform = `translateY(${-125 * lifting * lifting}%) rotate(${lifting * -5}deg)`;
-        city.classList.toggle("is-glitching", visible && progress > 0.06 && progress < 0.46);
+        const on = progress > 0 && progress < 1;
+        const part = (from, to) => ease(clamp((progress - from) / (to - from)));
+        const lift = part(0.6, 0.8);
+        const tug = Math.sin(clamp((progress - 0.5) / 0.1) * Math.PI);
+
+        screens.forEach((screen, i) => {
+            screen.classList.toggle("is-lost", progress > 0.02 + (i / screens.length) * 0.16);
+        });
+
+        goggles.style.display = on && progress < 0.48 ? "" : "none";
+        goggles.style.transform = `scale(${3.2 - part(0.12, 0.32) * 2.2})`;
+        goggles.style.setProperty("--off", part(0.38, 0.46));
+        goggles.firstElementChild.style.opacity = part(0.2, 0.28) * (1 - part(0.4, 0.46));
+
+        // Everything held in the hands moves together
+        const held = `translateY(${tug * 3 - lift * 135}%) rotate(${tug * 1.2 - lift * 7}deg)`;
+        shell.style.display = on && progress >= 0.46 ? "" : "none";
+        shell.style.transform = held;
+        hands.style.display = on && progress > 0.32 ? "" : "none";
+        hands.style.transform = `${held} translateY(${(1 - part(0.34, 0.5)) * 90}%)`;
+        leak.style.opacity = on ? part(0.44, 0.6) * (1 - part(0.74, 0.86)) : 0;
+
+        // One slow blink while the focus comes back
+        const blink = Math.sin(clamp((progress - 0.78) / 0.12) * Math.PI);
+        lids.style.setProperty("--shut", on ? blink : 0);
+        const blur = on && progress >= 0.5 ? (1 - part(0.8, 0.97)) * 16 : 0;
+        root.style.setProperty(
+            "--focus",
+            blur ? `blur(${blur}px) brightness(${1 + blur / 22})` : "none"
+        );
+        // The headset lands on the desk at the end
+        root.style.setProperty("--landed", on ? part(0.86, 1) : 1);
     }
 
     function render(time) {
@@ -416,55 +598,23 @@
         advance(time);
 
         const current = stops[Math.round(position)].dataset;
-        const scene = SCENES[current.district];
-
-        // Between two districts, "turn" runs from 0 to 1 and the scene changes at 0.5
-        const index = districts.findIndex(
-            ({ first }, i) => i > 0 && position > first - 1 && position < first
-        );
-        const turn = index > 0 ? position - districts[index].first + 1 : 0;
-        const arriving = turn > 0.5 ? (turn - 0.5) * 2 : 1; // progress into the new scene
-        const into = turn ? SCENES[districts[index].name] : "";
-
-        let yaw = 0;
-        let pitch = 0;
-        if (into === "shop") {
-            // Around the corner
-            yaw = turn < 0.5 ? 90 * ease(turn * 2) : -90 * (1 - ease(clamp(arriving * 1.5)));
-        } else if (into === "table" && turn < 0.5) {
-            // Look down
-            pitch = -80 * ease(turn * 2);
-        }
-        // Turn around the camera, not around the middle of the scene
-        world.style.transform = `translate3d(0, 0, ${CAMERA}px) rotateX(${pitch}deg) rotateY(${yaw}deg) translate3d(0, ${size.ground}px, ${-CAMERA}px)`;
-        city.style.setProperty("--sun", `${50 - yaw * 1.3}%`);
-        const corner = into === "shop" || into === "table" ? 1.3 - Math.abs(turn - 0.5) * 8 : 0;
-        fade.style.opacity = clamp(Math.max(corner, curtain));
-
+        const leaving = Math.max(0, position - (last - 1)); // from the last post to the desk
+        const eye = cameraAt(position);
+        const scene = leaving >= 0.5 ? "room" : eye.z < size.hqZ ? "inside" : "street";
         city.dataset.scene = scene;
-        renderCards(scene);
+
+        world.style.transform = `translateZ(${CAMERA}px) rotateX(${eye.pitch}deg) rotateY(${eye.yaw}deg) translate3d(${-eye.x}px, ${eye.h}px, ${-eye.z}px)`;
+        // The sky is flat: slide it so the horizon and the sun stay where they belong
+        city.style.setProperty("--sun", `${50 - eye.yaw * 1.6}%`);
+        city.style.setProperty("--horizon", `${Math.tan(eye.pitch * TURN) * CAMERA}px`);
         if (scene === "street") {
-            renderTowers(position * TRAVEL);
-            renderStreet(position);
+            road.parentElement.style.transform = `translateZ(${eye.z - 1300}px) rotateX(90deg)`;
+            road.style.transform = `translateY(${-(eye.z % 400)}px)`;
         }
-        if (scene === "shop") {
-            // Walk up to the shop front, through the door, then on to each exhibit
-            const walk = ease(clamp((arriving - 0.35) / 0.65));
-            const deeper = Math.max(0, position - firstStop("Projects")) * BAY;
-            const z = -500 + walk * 1300 + deeper;
-            scenes.shop.style.transform = `translateZ(${z}px)`;
-            // Drop what has been passed, before it fills the view
-            displays.forEach(display => {
-                display.group.style.display = z + display.z > 330 ? "none" : "";
-            });
-            bays.forEach((bay, k) => {
-                bay.style.display = z - (k + 1) * BAY > 600 ? "none" : "";
-            });
-        }
-        if (scene === "table") {
-            table.style.transform = `scale(${into === "table" ? 1.35 - ease(arriving) * 0.35 : 1})`;
-        }
-        renderHeadset(into === "room" ? turn : 0);
+        if (scene !== "room") renderThings(eye);
+        renderCards(scene);
+        renderHeadset(leaving);
+        fade.style.opacity = clamp(curtain);
         toggleCode(scene === "room");
 
         yearLabel.textContent = current.label;
@@ -508,11 +658,7 @@
             height,
             narrow,
             wide: width >= 1100, // room for a card beside its landmark
-            street: narrow ? 460 : Math.min(1100, width * 0.7),
-            ground: height * 0.42,
         };
-        root.style.setProperty("--street", `${size.street}px`);
-        Object.values(scenes).forEach(node => node.replaceChildren());
 
         // Fall back to the plain list if motion is unwanted or a card can't fit on screen
         const room = height - hud.offsetHeight - 40;
@@ -523,9 +669,7 @@
             return;
         }
 
-        buildTowers();
-        buildStreet();
-        buildShop();
+        buildWorld();
         const screen = canvas.parentElement;
         canvas.width = screen.clientWidth;
         canvas.height = screen.clientHeight;
@@ -597,7 +741,6 @@
             setup();
         } else if (root.classList.contains("is-3d")) {
             size.height = view.offsetHeight;
-            size.ground = size.height * 0.42;
             requestRender();
         }
     });

@@ -19,20 +19,23 @@ Javier Bullrich's personal site (https://bullrich.dev): a static site built with
 
 ## Journey page (`/journey`)
 
-A scroll-driven CSS 3D cyberpunk city, not linked from the navigation. Each district is its own scene:
+A scroll-driven CSS 3D cyberpunk city, not linked from the navigation. It is one continuous camera shot through a single world:
 
-| District | Scene                                                                    | Stops                                                   |
-| -------- | ------------------------------------------------------------------------ | ------------------------------------------------------- |
-| Work     | Street with a landmark per job                                           | `src/employment/`, oldest first                         |
-| Projects | Workshop hall, entered through a shop front, with an exhibit per project | Featured projects; the shelves list the whole portfolio |
-| Writing  | Café table seen from above; front pages spin in and pile up              | Three newest posts                                      |
-| Contact  | The headset comes off, back at a desk with a monitor                     | Contact form, on the monitor                            |
+| District | Place                                                                                                         | Stops                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Work     | Street with a building per company; the camera turns to face each one                                         | `src/employment/`, oldest first                             |
+| Projects | Server room inside Blue Square Monster HQ, at the end of the street; a drive per project slides out and opens | Featured projects; the rack labels list the whole portfolio |
+| Writing  | Wall of TVs at the end of the server room; a channel per post                                                 | Three newest posts                                          |
+| Contact  | The headset comes off, back at a desk with a monitor                                                          | Contact form, on the monitor                                |
 
 - Markup: `src/_includes/layouts/journey.html`. Styles: `src/css/journey.css` (plain CSS, copied as is). Behaviour: `src/scripts/journey.js`.
-- Scroll position only picks the target stop (`chooseTarget`). The move to it is timed (`advance`), so the page never rests between two stops.
-- The HTML is a plain list of cards; the script adds `.is-3d` and builds the scenes. It stays plain without JavaScript, with reduced motion, or when a card is too tall for the screen.
-- Drawings are SVG symbols in `src/_includes/partials/landmarks.html`. A job picks one with `landmark:` in its front matter (fallback `office`), a featured project with `exhibit:` (fallback `crate`). The script stacks copies to give them thickness.
-- `opacity` or `filter` on an element with `preserve-3d` flattens it. Fade its children instead (see `--fade`).
+- Scroll position only picks the target stop (`chooseTarget`). The move to it is timed (`advance`, `duration`), so the page never rests between two stops.
+- `buildWorld` places everything and works out a camera pose per stop with `aim`. `cameraAt` moves between poses. `renderThings` hides what is out of range.
+- The HTML is a plain list of cards; the script adds `.is-3d` and builds the world. It stays plain without JavaScript, with reduced motion, or when a card is too tall for the screen.
+- Company landmarks are SVG symbols in `src/_includes/partials/landmarks.html`, picked with `landmark:` in a job's front matter (fallback `office`). The script stacks copies to give them thickness.
+- What is inside a drive is a block model in `models` in `journey.js`, picked with `exhibit:` in a project's front matter (fallback `crate`).
+- The blue square monster is the owner's logo (`src/img/BSM.png`). Keep its shape and colour.
+- Avoid panels that cut through each other in 3D: Safari can flicker. `opacity` or `filter` on an element with `preserve-3d` flattens it, so fade its children instead (see `--fade`).
 - Tailwind scans the templates, so avoid class names it knows, such as `table`.
 - The site has no server, so the contact form opens the visitor's email app with the message filled in.
 - Look-around follows the mouse, or phone tilt after the visitor taps "Tilt to look".
