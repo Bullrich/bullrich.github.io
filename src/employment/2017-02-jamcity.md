@@ -3,6 +3,7 @@ company: Jamcity
 title: Platform Engineer
 duration: 2017 - 2019
 website: https://www.jamcity.com/
+landmark: jar
 technologies:
     - Java
     - Python

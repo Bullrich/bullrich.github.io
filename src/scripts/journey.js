@@ -6,9 +6,11 @@
     const stops = [...root.querySelectorAll("[data-stop]")];
     const world = root.querySelector("[data-world]");
     const road = root.querySelector("[data-road]");
-    const districtLabel = root.querySelector("[data-district-label]");
     const yearLabel = root.querySelector("[data-year-label]");
-    const progressBar = root.querySelector("[data-progress]");
+    const map = root.querySelector("[data-map]");
+    const tiltButton = root.querySelector("[data-tilt]");
+    const city = root.querySelector("[data-city]");
+    const hud = map.parentElement;
     const navbar = document.getElementById("navbar");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -23,7 +25,17 @@
             )
         ),
     ].filter(text => text.length <= 12);
+    const TRAVEL = SPACING * 2; // how far the street moves from one stop to the next
+    // Districts in order, with the stop each one starts at
+    const districts = [];
+    stops.forEach((stop, i) => {
+        const name = stop.dataset.district;
+        if (districts.at(-1)?.name !== name) districts.push({ name, first: i, count: 0 });
+        districts.at(-1).count++;
+    });
     let towers = [];
+    let props = []; // landmarks, gates and steam: fixed places along the street
+    const look = { x: 0, y: 0 }; // where the visitor is looking, -1 to 1
     let frame = 0;
 
     const element = (tag, parent, style = "") => {
@@ -53,6 +65,46 @@
         });
     }
 
+    // Things that sit at one point of the journey; "at" is measured in stops
+    function buildProps(street) {
+        props.forEach(prop => prop.node.remove());
+        props = [];
+        const add = (className, at, x, z = 0) => {
+            const node = element("div", world);
+            node.className = className;
+            props.push({ node, at, x, z });
+            return node;
+        };
+        stops.forEach((stop, i) => {
+            const { landmark, company } = stop.dataset;
+            if (!landmark) return;
+            const side = i % 2 ? 1 : -1;
+            // The narrow-screen offset keeps the whole sign on screen
+            const x =
+                innerWidth >= 1100 ? street / 2 - 175 : Math.min(60, (innerWidth / 2 - 130) / 0.73);
+            const node = add("landmark", i, side * x, -260);
+            element("b", node).textContent = company;
+            node.insertAdjacentHTML("beforeend", `<svg><use href="#landmark-${landmark}" /></svg>`);
+        });
+        districts.slice(1).forEach(({ name, first }) => {
+            element("b", add("gate", first - 0.5, 0)).textContent = name;
+        });
+        for (let at = 0.3; at < stops.length; at += 1.7) {
+            add("steam", at, (at % 2 > 1 ? 1 : -1) * street * 0.3);
+        }
+    }
+
+    // One button per district: shows where you are, and jumps there
+    const buttons = districts.map(({ name, first }) => {
+        const button = element("button", map);
+        button.type = "button";
+        button.textContent = name;
+        button.addEventListener("click", () =>
+            scrollTo({ top: start() + first * step(), behavior: "instant" })
+        );
+        return button;
+    });
+
     const clamp = value => Math.min(1, Math.max(0, value));
     // Distance scrolled inside the section for each stop, and where the section starts
     const step = () =>
@@ -73,25 +125,34 @@
         const position = whole + part * part * (3 - 2 * part);
         const narrow = innerWidth < 768;
 
+        // Wide screens fit a job card beside its landmark; others put the card under it
+        const wide = innerWidth >= 1100;
+        const cardTop = root.firstElementChild.offsetHeight - hud.offsetHeight - 30;
+
         stops.forEach((stop, i) => {
             const distance = i - position; // above 0 is ahead, below 0 is behind the camera
-            const side = i % 2 ? 1 : -1;
+            const job = Boolean(stop.dataset.landmark);
+            // Landmarks stand on this side, so job cards keep to the other one
+            const side = (i % 2 ? 1 : -1) * (job ? -1 : 1);
             const passed = Math.max(0, -distance);
+            const aside = job && wide ? Math.min(300, innerWidth * 0.2) : 0;
             const x =
-                side * (passed * innerWidth * 0.9 + Math.max(0, distance) * (narrow ? 60 : 320));
+                side *
+                (aside + passed * innerWidth * 0.9 + Math.max(0, distance) * (narrow ? 60 : 320));
             const z = distance > 0 ? -distance * DEPTH : passed * 300;
             const opacity = distance < 0 ? clamp(1 + distance * 1.8) : clamp(1 - distance * 0.75);
 
-            stop.style.transform = `translate3d(calc(-50% + ${x}px), -50%, ${z}px) rotateY(${
-                -side * Math.min(1, Math.abs(distance)) * 18
-            }deg)`;
+            stop.style.top = wide ? "" : `${cardTop}px`;
+            stop.style.transform = `translate3d(calc(-50% + ${x}px), ${
+                wide ? "-50%" : "-100%"
+            }, ${z}px) rotateY(${-side * Math.min(1, Math.abs(distance)) * 18}deg)`;
             stop.style.opacity = opacity;
             stop.style.zIndex = stops.length - Math.round(Math.abs(distance));
             stop.style.pointerEvents = Math.abs(distance) < 0.5 ? "auto" : "none";
         });
 
         // Towers loop: one that passes the camera returns at the far end of the street
-        const travel = position * SPACING * 2;
+        const travel = position * TRAVEL;
         const ground = root.firstElementChild.offsetHeight * 0.42;
         towers.forEach(({ node, side, slot, perSide, x }) => {
             const length = perSide * SPACING;
@@ -105,10 +166,28 @@
         world.firstElementChild.style.transform = `translate3d(0, ${ground}px, -1600px) rotateX(90deg)`;
         road.style.transform = `translateY(${travel % 400}px)`;
 
+        props.forEach(({ node, at, x, z: offset }) => {
+            const z = (position - at) * TRAVEL + offset;
+            node.style.display = z > 420 || z < -4500 ? "none" : "";
+            // Under 1100px landmarks float like holograms, clear of the card below
+            // The lift puts the sign just under the top of the screen (0.73 is the scale at rest)
+            const height = root.firstElementChild.offsetHeight;
+            const lift =
+                !wide && node.classList.contains("landmark")
+                    ? Math.max(0, ground - 560 + (height * 0.52 - 8) / 0.73)
+                    : 0;
+            node.style.transform = `translate3d(${x}px, ${ground - lift}px, ${z}px)`;
+            node.style.opacity = clamp((z + 4500) / 1500);
+        });
+
         const current = stops[Math.round(position)].dataset;
         yearLabel.textContent = current.label;
-        districtLabel.textContent = `${current.district} district`;
-        progressBar.style.transform = `scaleX(${raw / (stops.length - 1)})`;
+        districts.forEach(({ name, first, count }, i) => {
+            const done = clamp((raw - first + 1) / count);
+            buttons[i].style.setProperty("--done", done);
+            buttons[i].toggleAttribute("aria-current", name === current.district);
+        });
+        city.style.perspectiveOrigin = `${50 + look.x * 14}% ${52 + look.y * 8}%`;
     }
 
     const requestRender = () => {
@@ -126,8 +205,9 @@
         const street = narrow ? 460 : Math.min(1100, innerWidth * 0.7);
         root.style.setProperty("--street", `${street}px`);
         build(narrow, street);
+        buildProps(street);
 
-        const room = root.firstElementChild.offsetHeight - 90;
+        const room = root.firstElementChild.offsetHeight - hud.offsetHeight - 40;
         const fits = stops.every(stop => stop.offsetHeight <= room);
         if (reducedMotion.matches || !fits) {
             root.classList.remove("is-3d");
@@ -144,6 +224,38 @@
             }
         })
     );
+
+    // Look around: follow the mouse, or the phone's tilt once the visitor allows it
+    const lookAt = (x, y) => {
+        look.x = Math.max(-1, Math.min(1, x));
+        look.y = Math.max(-1, Math.min(1, y));
+        requestRender();
+    };
+    addEventListener("pointermove", event => {
+        if (event.pointerType !== "mouse") return;
+        lookAt((event.clientX / innerWidth) * 2 - 1, (event.clientY / innerHeight) * 2 - 1);
+    });
+
+    let restingPitch; // how the phone was held when tilting started
+    const onTilt = ({ beta, gamma }) => {
+        if (beta === null || gamma === null) return;
+        restingPitch ??= beta;
+        lookAt(gamma / 25, (beta - restingPitch) / 25);
+    };
+    if (matchMedia("(pointer: coarse)").matches && window.DeviceOrientationEvent) {
+        tiltButton.hidden = false;
+        tiltButton.addEventListener("click", async () => {
+            // iOS asks for permission, and only in response to a tap
+            const ask = DeviceOrientationEvent.requestPermission;
+            const answer = ask ? await ask().catch(() => "denied") : "granted";
+            if (answer !== "granted") {
+                tiltButton.textContent = "Tilt blocked";
+                return;
+            }
+            addEventListener("deviceorientation", onTilt);
+            tiltButton.hidden = true;
+        });
+    }
 
     addEventListener("scroll", requestRender, { passive: true });
     let lastWidth = innerWidth;

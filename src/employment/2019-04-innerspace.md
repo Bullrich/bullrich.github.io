@@ -3,6 +3,7 @@ company: Innerspace
 title: Technical Lead
 duration: 2019 - 2021
 website: https://www.innerspace.eu/
+landmark: headset
 technologies:
     - Unity3D
     - Typescript

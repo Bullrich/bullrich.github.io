@@ -3,6 +3,7 @@ company: DominIT
 title: Web Developer
 duration: 2014 – 2015
 website: https://dominit.com.ar
+landmark: browser
 technologies:
     - PHP
     - Javascript

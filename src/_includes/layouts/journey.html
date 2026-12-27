@@ -22,8 +22,11 @@
             style="--stops: {{ jobs.length + projects.length + posts.length + 1 }}"
         >
             <div class="journey-view">
+                {% include "partials/landmarks.html" %}
                 <div class="city" data-city aria-hidden="true">
-                    <div class="city-sky"></div>
+                    <div class="city-sky">
+                        <i class="car"></i><i class="car"></i><i class="car"></i>
+                    </div>
                     <div class="city-world" data-world>
                         <div class="city-road"><div data-road></div></div>
                     </div>
@@ -37,6 +40,8 @@
                         data-stop
                         data-label="{{ job.data.duration.substring(0, 4) }}"
                         data-district="Work"
+                        data-company="{{ job.data.company }}"
+                        data-landmark="{{ job.data.landmark or 'office' }}"
                     >
                         <article class="stop-card">
                             <p class="stop-duration">{{ job.data.duration }}</p>
@@ -105,12 +110,14 @@
                     </li>
                 </ol>
 
-                <div class="journey-hud" aria-hidden="true">
-                    <span>
-                        <span class="journey-district" data-district-label></span>
-                        <span class="journey-year" data-year-label></span>
-                    </span>
-                    <span class="journey-track"><span data-progress></span></span>
+                <div class="journey-hud">
+                    <div class="journey-top">
+                        <span class="journey-year" data-year-label aria-hidden="true"></span>
+                        <button type="button" class="journey-tilt" data-tilt hidden>
+                            Tilt to look
+                        </button>
+                    </div>
+                    <nav class="journey-map" data-map aria-label="Districts"></nav>
                 </div>
             </div>
         </div>
@@ -211,7 +218,7 @@
     }
     .is-3d .stop {
         position: absolute;
-        top: 46%;
+        top: calc(50% - 3.25rem);
         left: 50%;
         width: min(34rem, calc(100% - 2.5rem));
         margin: 0;
@@ -341,39 +348,191 @@
         font-weight: 900;
         text-transform: uppercase;
     }
-    .journey-district {
-        display: block;
-        font-size: 0.875rem;
-        font-weight: 700;
-    }
-    .journey-year {
-        display: block;
-    }
     .is-3d .journey-hud {
-        display: flex;
-        align-items: flex-end;
-        gap: 1rem;
+        display: grid;
+        gap: 0.6rem;
         position: absolute;
-        inset: auto 1.25rem 1rem;
-        z-index: 1;
+        inset: auto 1.25rem 0.75rem;
+        z-index: 50;
         pointer-events: none;
     }
+    .journey-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+    }
     .journey-year {
-        font-size: clamp(2.5rem, 9vw, 6rem);
+        font-size: clamp(2rem, 7vw, 5rem);
         font-weight: 900;
         line-height: 0.8;
         font-variant-numeric: tabular-nums;
     }
-    .journey-track {
-        flex: 1;
-        height: 8px;
+    .journey-tilt,
+    .journey-map button {
+        pointer-events: auto;
+        cursor: pointer;
         border: 2px solid #fff;
+        background: #0b0f1a;
+        font-weight: 900;
+        text-transform: uppercase;
     }
-    .journey-track span {
-        display: block;
-        height: 100%;
+    .journey-tilt {
+        padding: 0.5rem 0.75rem;
+        font-size: 0.75rem;
+    }
+    .journey-map {
+        display: flex;
+        gap: 0.35rem;
+    }
+    .journey-map button {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        height: 2.5rem;
+        overflow: hidden;
+        font-size: clamp(0.625rem, 2.8vw, 0.875rem);
+    }
+    .journey-map button[aria-current] {
+        border-color: var(--color-brand-orange);
+    }
+    .journey-map button::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0;
+        height: 5px;
         background: var(--color-brand-orange);
+        transform: scaleX(var(--done, 0));
         transform-origin: left;
+    }
+
+    /* Landmarks and district gates stand on the street, facing the camera */
+    .city-world > .landmark {
+        width: 340px;
+        height: 560px;
+        margin: -560px 0 0 -170px;
+    }
+    .landmark svg {
+        position: absolute;
+        bottom: 0;
+        width: 100%;
+        height: 510px;
+    }
+    .landmark b,
+    .gate b {
+        display: block;
+        border: 4px solid currentColor;
+        background: #0b0f1a;
+        box-shadow: 0 0 24px currentColor;
+        text-align: center;
+        font-weight: 900;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+    .landmark b {
+        color: var(--color-brand-orange);
+        font-size: 1.6rem;
+        padding: 0.25rem;
+    }
+    .city-world > .gate {
+        width: var(--street);
+        height: 600px;
+        margin: -600px 0 0 calc(var(--street) / -2);
+        border-inline: 14px solid var(--color-brand-purple);
+    }
+    .gate b {
+        color: var(--color-brand-green);
+        font-size: clamp(2rem, 8vw, 4rem);
+        padding: 0.5rem;
+    }
+
+    /* Street life */
+    .car {
+        position: absolute;
+        left: -60px;
+        top: 22%;
+        width: 44px;
+        height: 10px;
+        border-radius: 10px 16px 4px 4px;
+        background: #fff;
+        box-shadow: -26px 2px 14px 1px var(--color-brand-orange);
+        animation: fly 11s linear infinite;
+    }
+    .car:nth-child(2) {
+        top: 46%;
+        scale: -0.6 0.6;
+        left: auto;
+        right: -60px;
+        animation: fly-back 17s -6s linear infinite;
+    }
+    .car:nth-child(3) {
+        top: 62%;
+        scale: 0.45;
+        animation-duration: 23s;
+        animation-delay: -9s;
+    }
+    @keyframes fly {
+        to {
+            translate: calc(100vw + 120px) -30px;
+        }
+    }
+    @keyframes fly-back {
+        to {
+            translate: calc(-100vw - 120px) 20px;
+        }
+    }
+    .city-world > .steam {
+        width: 90px;
+        height: 90px;
+        margin: -90px 0 0 -45px;
+    }
+    .steam::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: radial-gradient(rgb(255 255 255 / 0.35), transparent 70%);
+        animation: steam 3.5s ease-out infinite;
+    }
+    @keyframes steam {
+        from {
+            transform: translateY(20px) scale(0.4);
+        }
+        to {
+            opacity: 0;
+            transform: translateY(-160px) scale(1.8);
+        }
+    }
+    .tower:nth-of-type(4n) > b {
+        animation: flicker 4s steps(1) infinite;
+    }
+    @keyframes flicker {
+        48%,
+        54% {
+            filter: brightness(0.45);
+        }
+        51%,
+        57% {
+            filter: none;
+        }
+    }
+
+    /* Short screens: tighten the cards so the city still fits */
+    @media (max-width: 767px) and (max-height: 640px) {
+        .is-3d .stop-card {
+            padding: 0.75rem;
+        }
+        .is-3d .stop-body {
+            font-size: 0.8rem;
+            line-height: 1.35;
+            margin-top: 0.4rem;
+        }
+        .is-3d .stop-company {
+            font-size: 1.6rem;
+        }
+        .is-3d .stop-tech {
+            margin-top: 0.5rem;
+            font-size: 0.65rem;
+        }
     }
 </style>
 <script src="{{ '/scripts/journey.js' | url }}" defer></script>

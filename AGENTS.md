@@ -24,8 +24,11 @@ A scroll-driven CSS 3D cyberpunk city. Stops come in districts: work history (`s
 - Markup and styles: `src/_includes/layouts/journey.html`. Behaviour: `src/scripts/journey.js`.
 - The HTML is a plain list of cards; the script adds `.is-3d` and builds the towers. It stays plain without JavaScript, with reduced motion, or when a card is too tall for the screen.
 - Neon signs are the technologies listed on the cards.
+- Each job has a landmark building, chosen by `landmark:` in its front matter and drawn in `src/_includes/partials/landmarks.html` (fallback: `office`).
+- A gate marks the entrance to each district. The minimap buttons jump between districts.
+- Look-around follows the mouse, or phone tilt after the visitor taps "Tilt to look".
 - No 3D library and no images. Keep it that way so the page stays light.
-- The HUD shows each stop's `data-label` (a job's label is the first four characters of its `duration`) and `data-district`.
+- The HUD shows each stop's `data-label` (a job's label is the first four characters of its `duration`); the minimap is built from `data-district`.
 
 ## Deployment
 
