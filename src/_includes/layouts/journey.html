@@ -1,5 +1,5 @@
 {% extends "layouts/base.html" %} {% block content %} {% set jobs = collections.employment | reverse
-%}
+%} {% set projects = collections.featured %} {% set posts = collections.blog.slice(0, 3) %}
 <div class="bg-brand-blue">
     {% include "layouts/navbar.html" %}
 
@@ -8,41 +8,36 @@
             <h1
                 class="text-5xl md:text-8xl font-black text-brand-orange uppercase tracking-tighter leading-none"
             >
-                The road<br /><span class="text-white">so far</span>
+                Bullrich<br /><span class="text-white">City</span>
             </h1>
             <p class="mt-5 text-lg md:text-xl max-w-md">
-                {{ jobs.length }} stops, from a web internship to datacenters.
+                Four districts: where I've worked, what I've built, what I've written and how to
+                reach me.
             </p>
         </header>
 
-        <div class="journey" data-journey style="--stops: {{ jobs.length }}">
+        <div
+            class="journey"
+            data-journey
+            style="--stops: {{ jobs.length + projects.length + posts.length + 1 }}"
+        >
             <div class="journey-view">
-                <div class="journey-floor" aria-hidden="true"></div>
-
-                <div class="journey-shapes" aria-hidden="true">
-                    <svg data-shape viewBox="0 0 100 100" class="shape-circle">
-                        <circle cx="50" cy="50" r="42" />
-                    </svg>
-                    <svg data-shape viewBox="0 0 100 100" class="shape-diamond">
-                        <rect x="22" y="22" width="56" height="56" transform="rotate(45 50 50)" />
-                    </svg>
-                    <svg data-shape viewBox="0 0 100 100" class="shape-wave">
-                        <path d="M10 50 Q 30 15 50 50 T 90 50" />
-                    </svg>
-                    <svg data-shape viewBox="0 0 100 100" class="shape-diamond">
-                        <rect x="22" y="22" width="56" height="56" transform="rotate(45 50 50)" />
-                    </svg>
-                    <svg data-shape viewBox="0 0 100 100" class="shape-wave">
-                        <path d="M10 50 Q 30 15 50 50 T 90 50" />
-                    </svg>
-                    <svg data-shape viewBox="0 0 100 100" class="shape-circle">
-                        <circle cx="50" cy="50" r="42" />
-                    </svg>
+                <div class="city" data-city aria-hidden="true">
+                    <div class="city-sky"></div>
+                    <div class="city-world" data-world>
+                        <div class="city-road"><div data-road></div></div>
+                    </div>
+                    <div class="city-rain"></div>
                 </div>
 
                 <ol class="journey-stops">
                     {% for job in jobs %}
-                    <li class="stop" data-stop data-year="{{ job.data.duration.substring(0, 4) }}">
+                    <li
+                        class="stop"
+                        data-stop
+                        data-label="{{ job.data.duration.substring(0, 4) }}"
+                        data-district="Work"
+                    >
                         <article class="stop-card">
                             <p class="stop-duration">{{ job.data.duration }}</p>
                             <h2 class="stop-company">
@@ -59,11 +54,62 @@
                             </ul>
                         </article>
                     </li>
+                    {% endfor %} {% for project in projects %}
+                    <li
+                        class="stop stop-project"
+                        data-stop
+                        data-label="Built"
+                        data-district="Projects"
+                    >
+                        <article class="stop-card">
+                            <p class="stop-duration">Projects district</p>
+                            <h2 class="stop-company">
+                                <a
+                                    href="{% if project.data.link %}{{ project.data.link }}{% else %}{{ project.url | url }}{% endif %}"
+                                    >{{ project.data.title }}</a
+                                >
+                            </h2>
+                            <p class="stop-body">{{ project.data.description }}</p>
+                            <ul class="stop-tech">
+                                <li>{{ project.data.technology }}</li>
+                            </ul>
+                        </article>
+                    </li>
+                    {% endfor %} {% for post in posts %}
+                    <li class="stop stop-post" data-stop data-label="Read" data-district="Writing">
+                        <article class="stop-card">
+                            <p class="stop-duration">{{ post.date | dateFilter }}</p>
+                            <h2 class="stop-headline">
+                                <a
+                                    href="{% if post.data.isCodingBull %}{{ post.url }}{% else %}{{ post.url | url }}{% endif %}"
+                                    >{{ post.data.title }}</a
+                                >
+                            </h2>
+                        </article>
+                    </li>
                     {% endfor %}
+                    <li class="stop" data-stop data-label="Hello" data-district="Contact">
+                        <article class="stop-card">
+                            <p class="stop-duration">End of the line</p>
+                            <h2 class="stop-company">Say hi</h2>
+                            <ul class="stop-links">
+                                <li><a href="mailto:{{ social.email }}">Email</a></li>
+                                <li><a href="https://github.com/{{ social.github }}">GitHub</a></li>
+                                <li>
+                                    <a href="https://www.linkedin.com/in/{{ social.linkedin }}/"
+                                        >LinkedIn</a
+                                    >
+                                </li>
+                            </ul>
+                        </article>
+                    </li>
                 </ol>
 
                 <div class="journey-hud" aria-hidden="true">
-                    <span class="journey-year" data-year-label></span>
+                    <span>
+                        <span class="journey-district" data-district-label></span>
+                        <span class="journey-year" data-year-label></span>
+                    </span>
                     <span class="journey-track"><span data-progress></span></span>
                 </div>
             </div>
@@ -71,7 +117,7 @@
 
         <section class="mx-auto max-w-6xl px-6 py-24">
             <h2 class="text-4xl md:text-6xl font-black uppercase tracking-tighter mb-6">
-                End of the road, for now
+                Leaving the city
             </h2>
             <a
                 href="{{ '/' | url }}#work"
@@ -84,8 +130,7 @@
 
 <style>
     /* Default: a plain timeline. The script adds .is-3d when motion and screen size allow. */
-    .journey-floor,
-    .journey-shapes,
+    .city,
     .journey-hud {
         display: none;
     }
@@ -172,51 +217,137 @@
         margin: 0;
         will-change: transform, opacity;
     }
-    .is-3d .journey-floor {
-        display: block;
-        position: absolute;
-        left: -100%;
-        right: -100%;
-        bottom: 0;
-        height: 55%;
-        transform-origin: bottom;
-        transform: rotateX(72deg);
-        overflow: hidden;
-        mask-image: linear-gradient(transparent, #000 70%);
-    }
-    .is-3d .journey-floor::before {
-        content: "";
-        position: absolute;
-        inset: -120px 0 0;
-        background:
-            repeating-linear-gradient(
-                90deg,
-                var(--color-brand-orange) 0 2px,
-                transparent 2px 120px
-            ),
-            repeating-linear-gradient(var(--color-brand-orange) 0 2px, transparent 2px 120px);
-        opacity: 0.35;
-        transform: translateY(var(--floor, 0px));
-    }
-    .is-3d .journey-shapes {
+    /* The city: its own 3D space behind the cards */
+    .is-3d .city {
         display: block;
         position: absolute;
         inset: 0;
+        overflow: hidden;
+        perspective: 700px;
+        perspective-origin: 50% 52%;
+        background: #0b0f1a;
+    }
+    .city-sky {
+        position: absolute;
+        inset: 0 0 48%;
+        background:
+            radial-gradient(
+                circle at 50% 100%,
+                var(--color-brand-orange) 0 11vmin,
+                transparent calc(11vmin + 1px)
+            ),
+            linear-gradient(transparent 40%, rgb(108 99 255 / 0.45));
+    }
+    .city-world {
+        position: absolute;
+        left: 50%;
+        top: 52%;
         transform-style: preserve-3d;
     }
-    .journey-shapes svg {
+    .city-world > *,
+    .tower > * {
         position: absolute;
-        width: clamp(3.5rem, 12vw, 9rem);
-        fill: none;
-        stroke: #fff;
-        stroke-width: 5;
+        left: 0;
+        top: 0;
     }
-    .journey-shapes .shape-circle {
-        fill: var(--color-brand-orange);
-        stroke: none;
+    .tower {
+        transform-style: preserve-3d;
     }
-    .journey-shapes .shape-wave {
-        stroke: var(--color-brand-orange);
+    /* Faces hang upwards from street level; --w is the face width */
+    .tower > i {
+        width: var(--w);
+        height: var(--h);
+        margin: calc(var(--h) * -1) 0 0 calc(var(--w) / -2);
+        border-top: 4px solid var(--neon);
+        background:
+            linear-gradient(90deg, transparent 55%, #0e1220 0) 0 0 / 34px 100%,
+            linear-gradient(transparent 55%, #0e1220 0) 0 0 / 100% 46px,
+            color-mix(in oklch, var(--neon) 45%, #0e1220);
+        font-style: normal;
+    }
+    .tower > b {
+        padding: 0.6rem 0.35rem;
+        border: 3px solid var(--neon);
+        background: #0b0f1a;
+        color: var(--neon);
+        box-shadow: 0 0 18px var(--neon);
+        font-size: 1.5rem;
+        font-weight: 900;
+        line-height: 1;
+        text-transform: uppercase;
+        writing-mode: vertical-rl;
+        white-space: nowrap;
+    }
+    .city-road {
+        width: var(--street, 600px);
+        height: 4000px;
+        margin: -2000px 0 0 calc(var(--street, 600px) / -2);
+        overflow: hidden;
+        border-inline: 6px solid var(--color-brand-purple);
+        background: #10131f;
+    }
+    .city-road > div {
+        position: absolute;
+        left: calc(50% - 5px);
+        top: -400px;
+        bottom: 0;
+        width: 10px;
+        background: repeating-linear-gradient(
+            var(--color-brand-orange) 0 180px,
+            transparent 180px 400px
+        );
+    }
+    .city-rain {
+        position: absolute;
+        inset: -200px -20% 0;
+        opacity: 0.3;
+        background:
+            linear-gradient(transparent 92%, #fff) 0 0 / 97px 200px,
+            linear-gradient(transparent 94%, #fff) 0 0 / 131px 200px;
+        mask-image: repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 31px);
+        rotate: 8deg;
+        animation: rain 0.7s linear infinite;
+    }
+    @keyframes rain {
+        to {
+            transform: translateY(200px);
+        }
+    }
+    .stop-project .stop-card {
+        box-shadow: 10px 10px 0 var(--color-brand-green);
+    }
+    .stop-project .stop-company {
+        color: var(--color-brand-green);
+    }
+    .stop-post .stop-card {
+        box-shadow: 10px 10px 0 var(--color-brand-purple);
+    }
+    .stop-headline {
+        font-size: clamp(1.5rem, 5vw, 2.25rem);
+        font-weight: 900;
+        line-height: 1.1;
+        margin-top: 0.5rem;
+    }
+    .stop-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 1rem;
+    }
+    .stop-links a {
+        display: block;
+        border: 3px solid #fff;
+        padding: 0.4rem 1rem;
+        font-weight: 900;
+        text-transform: uppercase;
+    }
+    .journey-district {
+        display: block;
+        font-size: 0.875rem;
+        font-weight: 700;
+    }
+    .journey-year {
+        display: block;
     }
     .is-3d .journey-hud {
         display: flex;

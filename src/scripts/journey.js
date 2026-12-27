@@ -1,17 +1,57 @@
-// Scroll-driven CSS 3D timeline for /journey. Without this script the page is a plain list.
+// Scroll-driven CSS 3D city for /journey. Without this script the page is a plain list.
 (() => {
     const root = document.querySelector("[data-journey]");
     if (!root) return;
 
     const stops = [...root.querySelectorAll("[data-stop]")];
-    const shapes = [...root.querySelectorAll("[data-shape]")];
+    const world = root.querySelector("[data-world]");
+    const road = root.querySelector("[data-road]");
+    const districtLabel = root.querySelector("[data-district-label]");
     const yearLabel = root.querySelector("[data-year-label]");
     const progressBar = root.querySelector("[data-progress]");
     const navbar = document.getElementById("navbar");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
     const DEPTH = 1400; // distance in px between two stops
+    const SPACING = 520; // distance between two towers on the same side
+    const NEON = ["orange", "purple", "green"].map(name => `var(--color-brand-${name})`);
+    // Neon signs advertise the technologies from the job and project cards
+    const signs = [
+        ...new Set(
+            [...root.querySelectorAll(".stop-tech li")].flatMap(li =>
+                li.textContent.split(",").map(text => text.trim())
+            )
+        ),
+    ].filter(text => text.length <= 12);
+    let towers = [];
     let frame = 0;
+
+    const element = (tag, parent, style = "") => {
+        const node = parent.appendChild(document.createElement(tag));
+        node.style.cssText = style;
+        return node;
+    };
+
+    // Two rows of towers, each with a front face, a face along the street and a sign
+    function build(narrow, street) {
+        towers.forEach(tower => tower.node.remove());
+        const perSide = narrow ? 6 : 10;
+        towers = Array.from({ length: perSide * 2 }, (_, i) => {
+            const side = i % 2 ? 1 : -1;
+            const height = 260 + ((i * 173) % 420);
+            const width = 180 + ((i * 67) % 120);
+            const node = element("div", world, `--neon: ${NEON[i % 3]}; --h: ${height}px`);
+            node.className = "tower";
+            const front = element("i", node, `--w: ${width}px`);
+            front.style.transform = `translate3d(${(side * width) / 2}px, 0, 0)`;
+            const wall = element("i", node, `--w: ${SPACING * 0.7}px`);
+            wall.style.transform = `translateZ(${-SPACING * 0.35}px) rotateY(${-side * 90}deg)`;
+            const sign = element("b", node);
+            sign.textContent = signs[i % signs.length];
+            sign.style.transform = `translate3d(${side < 0 ? 0 : -50}px, ${-height * 0.85}px, 4px)`;
+            return { node, side, slot: Math.floor(i / 2), perSide, x: (side * street) / 2 };
+        });
+    }
 
     const clamp = value => Math.min(1, Math.max(0, value));
     // Distance scrolled inside the section for each stop, and where the section starts
@@ -50,24 +90,24 @@
             stop.style.pointerEvents = Math.abs(distance) < 0.5 ? "auto" : "none";
         });
 
-        const visibleShapes = narrow ? 3 : shapes.length;
-        shapes.forEach((shape, i) => {
-            shape.style.display = i < visibleShapes ? "" : "none";
-            // Each shape loops from far away to just past the camera
-            const loop = (((i / visibleShapes + position * 0.22) % 1) + 1) % 1;
-            const side = i % 2 ? 1 : -1;
-            const x = side * innerWidth * (0.3 + (i % 3) * 0.08);
-            const y = ((i * 37) % 60) - 35;
-            shape.style.transform = `translate3d(${x}px, ${y}vh, ${loop * 2600 - 2200}px) rotate(${
-                position * 40 * side
-            }deg)`;
-            shape.style.left = "calc(50% - 3rem)";
-            shape.style.top = "45%";
-            shape.style.opacity = clamp(Math.min(loop, 1 - loop) * 5) * 0.7;
+        // Towers loop: one that passes the camera returns at the far end of the street
+        const travel = position * SPACING * 2;
+        const ground = root.firstElementChild.offsetHeight * 0.42;
+        towers.forEach(({ node, side, slot, perSide, x }) => {
+            const length = perSide * SPACING;
+            const z =
+                ((slot * SPACING + (side > 0 ? SPACING / 2 : 0) + travel) % length) - length + 500;
+            node.style.transform = `translate3d(${x}px, ${ground}px, ${z}px)`;
+            // Fade the faces, not the tower: opacity on the parent would flatten its 3D
+            const fade = clamp((z + length - 500) / 900);
+            for (const face of node.children) face.style.opacity = fade;
         });
+        world.firstElementChild.style.transform = `translate3d(0, ${ground}px, -1600px) rotateX(90deg)`;
+        road.style.transform = `translateY(${travel % 400}px)`;
 
-        root.style.setProperty("--floor", `${(position * 480) % 120}px`);
-        yearLabel.textContent = stops[Math.round(position)].dataset.year;
+        const current = stops[Math.round(position)].dataset;
+        yearLabel.textContent = current.label;
+        districtLabel.textContent = `${current.district} district`;
         progressBar.style.transform = `scaleX(${raw / (stops.length - 1)})`;
     }
 
@@ -82,11 +122,16 @@
 
         // Fall back to the plain list if motion is unwanted or a card can't fit on screen
         root.classList.add("is-3d");
+        const narrow = innerWidth < 768;
+        const street = narrow ? 460 : Math.min(1100, innerWidth * 0.7);
+        root.style.setProperty("--street", `${street}px`);
+        build(narrow, street);
+
         const room = root.firstElementChild.offsetHeight - 90;
         const fits = stops.every(stop => stop.offsetHeight <= room);
         if (reducedMotion.matches || !fits) {
             root.classList.remove("is-3d");
-            [...stops, ...shapes].forEach(el => el.removeAttribute("style"));
+            stops.forEach(el => el.removeAttribute("style"));
         }
         requestRender();
     }
@@ -101,7 +146,12 @@
     );
 
     addEventListener("scroll", requestRender, { passive: true });
-    addEventListener("resize", setup);
+    let lastWidth = innerWidth;
+    addEventListener("resize", () => {
+        if (innerWidth === lastWidth) return requestRender();
+        lastWidth = innerWidth;
+        setup();
+    });
     reducedMotion.addEventListener("change", setup);
     setup();
 })();
