@@ -10,9 +10,9 @@ Then I found [Get Shit Done](https://github.com/gsd-build/get-shit-done) (real r
 
 ## The intern problem
 
-Raw Claude Code is impressive. You describe what you want, it writes code. Fast. But *fast* isn't the same as *right*. Without structure, Claude does what any unsupervised junior would do: it makes assumptions, picks the first approach that comes to mind, and when it hits a wall it tries the same thing five different ways instead of stepping back.
+Raw Claude Code is impressive. You describe what you want, it writes code. Fast. But _fast_ isn't the same as _right_. Without structure, Claude does what any unsupervised junior would do: it makes assumptions, picks the first approach that comes to mind, and when it hits a wall it tries the same thing five different ways instead of stepping back.
 
-I wrote about [vibe coding](https://bullrich.dev/blog/vibe-coding-gets-reviewed-more-which-makes-it-safer-than-you-think.html) before, about how AI-generated code gets more scrutiny, not less. That's still true. But I realized the bottleneck isn't the *review*, it's everything that happens before the code exists. The planning. The investigation. The "wait, have you actually thought about this?" part.
+I wrote about [vibe coding](https://bullrich.dev/blog/vibe-coding-gets-reviewed-more-which-makes-it-safer-than-you-think.html) before, about how AI-generated code gets more scrutiny, not less. That's still true. But I realized the bottleneck isn't the _review_, it's everything that happens before the code exists. The planning. The investigation. The "wait, have you actually thought about this?" part.
 
 Think about what separates a senior developer from an intern. It's not typing speed. It's the ability to find holes in a plan before writing a single line of code. The questions they ask, the caveats they spot, the edge cases they think about upfront. When you use a tool that forces the AI to focus on planning, to find caveats, to poke holes in your idea before coding, you're not just organizing work. You're turning that intern into something much more useful.
 
@@ -37,7 +37,7 @@ That phase splitting is what makes GSD click for larger projects. Each phase has
 
 ## The discuss phase is where the real work happens
 
-This is the command I want to talk about the most, because it's the one that changed everything for me. When you run `/gsd:discuss-phase`, Claude doesn't start coding. It starts *asking questions*. A million questions. And I mean that in the best way possible.
+This is the command I want to talk about the most, because it's the one that changed everything for me. When you run `/gsd:discuss-phase`, Claude doesn't start coding. It starts _asking questions_. A million questions. And I mean that in the best way possible.
 
 ```
 > /gsd:discuss-phase 1
@@ -60,9 +60,9 @@ I have some questions before we plan this:
 GSD: Got it. A few more on the offline piece...
 ```
 
-This is exactly how I guide myself when I start a project. I don't open my editor and start typing. I sit down and think about what I'm building, what the edge cases are, what I don't know yet. GSD makes Claude do the same thing. The output is a `CONTEXT.md` file that feeds into everything else: the research, the planning, the execution. Skip this step and you get generic code. Use it and you get *your* code.
+This is exactly how I guide myself when I start a project. I don't open my editor and start typing. I sit down and think about what I'm building, what the edge cases are, what I don't know yet. GSD makes Claude do the same thing. The output is a `CONTEXT.md` file that feeds into everything else: the research, the planning, the execution. Skip this step and you get generic code. Use it and you get _your_ code.
 
-> The discuss phase is the difference between telling someone *what* to build and teaching them *why* you're building it that way.
+> The discuss phase is the difference between telling someone _what_ to build and teaching them _why_ you're building it that way.
 
 ## Verify before you trust
 
@@ -93,9 +93,9 @@ This is the verify-then-fix loop that I always wanted from AI coding. We all hav
 
 ## Context is everything
 
-I didn't expect this to be a selling point, but GSD is *great* at managing context. Claude Code has a context window, and when it fills up, quality degrades. You've probably seen the "I'll be more concise now" message. That's Claude telling you it's about to cut corners.
+I didn't expect this to be a selling point, but GSD is _great_ at managing context. Claude Code has a context window, and when it fills up, quality degrades. You've probably seen the "I'll be more concise now" message. That's Claude telling you it's about to cut corners.
 
-GSD solves this two ways. First, it splits work across multiple agents, each with a fresh context window. The orchestrator stays light and spawns specialized agents for the heavy lifting. Each agent gets  clean tokens purely for its task. My main session stays responsive even when Claude is researching, planning, and executing across multiple files.
+GSD solves this two ways. First, it splits work across multiple agents, each with a fresh context window. The orchestrator stays light and spawns specialized agents for the heavy lifting. Each agent gets clean tokens purely for its task. My main session stays responsive even when Claude is researching, planning, and executing across multiple files.
 
 Second, and this is the part I didn't appreciate until I needed it: GSD keeps everything in separate markdown files. There's a `STATE.md` tracking decisions and progress, `CONTEXT.md` with your discuss-phase answers, `ROADMAP.md` with the phase breakdown, research files, plan files, summaries. Your whole project's brain lives in `.planning/`.
 
@@ -115,4 +115,4 @@ Pick Claude Code as your runtime, install it globally, and run `/gsd:help` to se
 
 > I'm a [lazy developer](https://bullrich.dev/blog/i-am-a-lazy-developer.html). I automate everything I can. GSD lets me automate the part I couldn't before: making sure the AI actually understands what I want before it starts building.
 
-The AI is not longer a bottleneck. It's your ability to guide. GSD gives you the structure to guide it well. And once you learn to work *with* it (stopping loops, directing investigations, shaping decisions during the discuss phase) it stops feeling like babysitting an intern and starts feeling like pairing with a junior who actually listens.
+The AI is not longer a bottleneck. It's your ability to guide. GSD gives you the structure to guide it well. And once you learn to work _with_ it (stopping loops, directing investigations, shaping decisions during the discuss phase) it stops feeling like babysitting an intern and starts feeling like pairing with a junior who actually listens.
