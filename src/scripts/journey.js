@@ -29,6 +29,7 @@ import {
     const [tiltButton, form] = ["tilt", "contact"].map(find);
     const [goggles, lenses, hint] = ["goggles", "lenses", "hint"].map(find);
     const hud = map.parentElement;
+    const boot = document.querySelector("[data-boot]");
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
     const CAMERA = 700; // focal length in CSS pixels: something this far away is drawn life-size
@@ -367,7 +368,9 @@ import {
         eye.yaw += look.x * 7 * free;
         eye.pitch -= look.y * 5 * free;
         const headset = headsetPlace(leaving);
+        const reveal = renderBoot(time);
         world.render({
+            reveal,
             eye: headset ? { x: 0, h: 0, z: 0, yaw: 0, pitch: 0 } : eye,
             width: size.width,
             height: size.height,
@@ -465,6 +468,7 @@ import {
         root.style.setProperty("--room", `${room}px`);
         if (!world || reducedMotion.matches || room < 260) {
             lock(false);
+            endBoot();
             stops.forEach(stop => stop.removeAttribute("style"));
             toggleCode(false);
             return;
@@ -535,11 +539,66 @@ import {
         });
     }
 
+    // ---------- Loading screen ----------
+
+    // It counts up what the city is made of, with the real names flashing by. Then the city shows
+    // up as outlines and the colour sweeps through it. Times are in seconds
+    const ROW = 0.62; // from one line to the next
+    const booting = { on: false, start: null, time: 0 };
+    const rows = [...boot.querySelectorAll("[data-load]")].map(node => ({
+        total: Number(node.dataset.load),
+        names: [...node.querySelectorAll("[data-names] li")].map(li => li.textContent.trim()),
+        node,
+        count: node.querySelector("[data-count]"),
+        name: node.querySelector("[data-name]"),
+    }));
+    const LOADED = 0.35 + rows.length * ROW + 0.35;
+    const REVEALED = LOADED + 2.3;
+
+    // Returns how much of the city has its colours, from 0 to 1
+    function renderBoot(time) {
+        if (!booting.on) return 1;
+        booting.start ??= time;
+        booting.time = (time - booting.start) / 1000;
+        const { time: t } = booting;
+        rows.forEach(({ total, names, node, count, name }, i) => {
+            const done = clamp((t - 0.35 - i * ROW) / (ROW * 0.9));
+            const loaded = Math.round(total * done);
+            node.classList.toggle("is-loading", done > 0);
+            node.classList.toggle("is-done", done === 1);
+            count.textContent = loaded;
+            name.textContent = done > 0 && done < 1 ? (names[Math.max(0, loaded - 1)] ?? "") : "";
+        });
+        const all = clamp((t - 0.2) / (LOADED - 0.5));
+        boot.style.setProperty("--loaded", all);
+        boot.style.opacity = 1 - clamp((t - LOADED) / 0.5);
+        root.classList.toggle("is-booting", t < REVEALED - 0.7);
+        if (t >= REVEALED) endBoot();
+        return ease(clamp((t - LOADED - 0.35) / (REVEALED - LOADED - 0.35)));
+    }
+
+    function endBoot() {
+        booting.on = false;
+        root.classList.remove("is-booting");
+        document.documentElement.classList.remove("journey-boot");
+    }
+
+    // The first swipe or tap skips the loading, a second one the sweep of colour
+    function skipBoot() {
+        if (booting.start === null) return;
+        booting.start -=
+            Math.max(0, (booting.time < LOADED ? LOADED : REVEALED) - booting.time) * 1000;
+        booting.time = Math.max(booting.time, LOADED);
+        requestRender();
+    }
+    boot.addEventListener("click", skipBoot);
+
     // ---------- One swipe, scroll or key press is one stop ----------
 
     const locked = () => root.classList.contains("is-3d");
     const busy = () => Boolean(move) || position !== target;
     const step = direction => {
+        if (booting.on) return skipBoot();
         if (!busy()) goTo(target + direction);
     };
     // A card with more text than fits scrolls by itself first
@@ -616,6 +675,7 @@ import {
     const KEYS = { ArrowDown: 1, PageDown: 1, " ": 1, ArrowUp: -1, PageUp: -1 };
     addEventListener("keydown", event => {
         if (!locked() || event.metaKey || event.ctrlKey || event.altKey) return;
+        if (booting.on && ["Enter", "Escape"].includes(event.key)) return skipBoot();
         if (
             event.target.closest?.("input, textarea, button, a") &&
             event.key !== "PageDown" &&
@@ -659,11 +719,15 @@ import {
             console.warn("Showing the plain list instead of the city:", error.message);
             world = null;
         }
+        const wanted = document.documentElement.classList.contains("journey-boot");
+        booting.on = wanted && Boolean(world);
         setup();
+        if (!locked()) endBoot();
     }
     picture.addEventListener("webglcontextlost", event => {
         event.preventDefault();
         world = null;
+        endBoot();
         lock(false);
     });
     picture.addEventListener("webglcontextrestored", start3d);

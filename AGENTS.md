@@ -42,6 +42,7 @@ Things to know:
 - It falls back to the plain list without JavaScript or WebGL2, with reduced motion, or on a very low screen such as a phone on its side. That list scrolls normally and has the title and footer.
 - A job's building is set in its front matter: `size:` from 1 (house) to 5 (skyscraper, by company size, default 3) and `landmark:` for the icon, a function in `icons` in `journey-world.js` (fallback `office`). `monster` is the owner's own logo (`src/img/BSM.png`); keep its shape and colour. Meta, Jam City and Polkadot (for Parity) follow the real logos; Nuri uses a bank on purpose.
 - What is inside a drive is a function in `exhibits`, picked with `exhibit:` in a project's front matter (fallback `crate`). Drives have to match the rack grid: see `RACK` and `SLOT`.
+- The loading screen (`data-boot` in the template, `renderBoot` in `journey.js`) is timed, not a real download bar. Its counts and names come from the collections. An inline script shows it before the modules load. A swipe, tap or key skips it. `reveal` then sweeps the city from outlines to colour, in the fragment shader.
 - The two lenses the view closes into (`placeLenses`) have to line up with those of `headset` in `journey-world.js`.
 - The TV that comes forward has to line up with the HTML card that replaces it: see `featureStates`.
 - No library and no image files. Keep it that way so the page stays light.
