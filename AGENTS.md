@@ -19,16 +19,22 @@ Javier Bullrich's personal site (https://bullrich.dev): a static site built with
 
 ## Journey page (`/journey`)
 
-A scroll-driven CSS 3D cyberpunk city. Stops come in districts: work history (`src/employment/`, oldest first), featured projects, the three newest posts, then contact. It is not linked from the navigation.
+A scroll-driven CSS 3D cyberpunk city, not linked from the navigation. Each district is its own scene, and the camera turns a corner between them:
 
-- Markup and styles: `src/_includes/layouts/journey.html`. Behaviour: `src/scripts/journey.js`.
-- The HTML is a plain list of cards; the script adds `.is-3d` and builds the towers. It stays plain without JavaScript, with reduced motion, or when a card is too tall for the screen.
-- Neon signs are the technologies listed on the cards.
-- Each job has a landmark building, chosen by `landmark:` in its front matter and drawn in `src/_includes/partials/landmarks.html` (fallback: `office`).
-- A gate marks the entrance to each district. The minimap buttons jump between districts.
+| District | Scene                          | Stops                                                   |
+| -------- | ------------------------------ | ------------------------------------------------------- |
+| Work     | Street with a landmark per job | `src/employment/`, oldest first                         |
+| Projects | Shop the camera walks into     | Featured projects; the shelves list the whole portfolio |
+| Writing  | Newsstand                      | Three newest posts, styled as newspapers                |
+| Contact  | "Disconnected": falling code   | Contact form                                            |
+
+- Markup: `src/_includes/layouts/journey.html`. Styles: `src/css/journey.css` (plain CSS, copied as is). Behaviour: `src/scripts/journey.js`.
+- The HTML is a plain list of cards; the script adds `.is-3d` and builds the scenes. It stays plain without JavaScript, with reduced motion, or when a card is too tall for the screen.
+- A job's landmark is chosen by `landmark:` in its front matter and drawn in `src/_includes/partials/landmarks.html` (fallback: `office`). The script stacks copies of the drawing to give it thickness.
+- `opacity` or `filter` on an element with `preserve-3d` flattens it. Fade its children instead (see `--fade`).
+- The site has no server, so the contact form opens the visitor's email app with the message filled in.
 - Look-around follows the mouse, or phone tilt after the visitor taps "Tilt to look".
 - No 3D library and no images. Keep it that way so the page stays light.
-- The HUD shows each stop's `data-label` (a job's label is the first four characters of its `duration`); the minimap is built from `data-district`.
 
 ## Deployment
 
