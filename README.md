@@ -24,6 +24,18 @@ npm run build   # production output in dist/
 
 This site integrates blog posts from [CodingBull](https://codingbull.dev) alongside local blog posts. CodingBull posts are fetched via RSS feed and displayed chronologically with a distinctive banner, linking to the original articles on codingbull.dev.
 
+## Setup
+
+```sh
+npm ci
+npm start      # local server with reload
+npm run build  # writes dist/
+```
+
+## Deployment
+
+A push to `master` deploys `dist/` to GitHub Pages (`.github/workflows/deploy-site.yml`) and to Cloudflare Workers Builds, which runs `npm run build` and then `npx wrangler deploy` using `wrangler.jsonc`.
+
 ### Design
 
 Figma: [Portfolio Project](https://www.figma.com/file/higsulXOZesYi9BLQPTUUa/Portfolio)
