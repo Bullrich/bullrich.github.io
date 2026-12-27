@@ -8,7 +8,7 @@ Personal portfolio website showcasing my work, blog posts, and professional expe
 
 ## Journey
 
-`/journey` is a scroll-driven 3D timeline of the work history, built with CSS transforms and a small script. Visitors who prefer reduced motion get a plain timeline.
+`/journey` is a full-screen 3D cyberpunk city, one swipe or scroll per stop, with a street for work history, a server room for projects, a wall of TVs for writing and a contact form, drawn with a small WebGL renderer and no library. Visitors who prefer reduced motion get a plain list.
 
 ## Setup
 

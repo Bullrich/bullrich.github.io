@@ -4,6 +4,7 @@ image: interplanetary-box.png
 category: other
 technology: Web3, Typescript, Polygon
 featured: true
+exhibit: cube
 description: Secure decentralized file storage platform.
 ---
 

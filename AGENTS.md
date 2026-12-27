@@ -19,13 +19,36 @@ Javier Bullrich's personal site (https://bullrich.dev): a static site built with
 
 ## Journey page (`/journey`)
 
-A scroll-driven CSS 3D trip through `src/employment/`, oldest first. It is not linked from the navigation.
+A scroll-driven 3D cyberpunk city, not linked from the navigation. It is one continuous camera shot through a single world:
 
-- Markup and styles: `src/_includes/layouts/journey.html`. Behaviour: `src/scripts/journey.js`.
-- The HTML is a plain timeline; the script adds `.is-3d`. It stays plain without JavaScript, with reduced motion, or when a card is too tall for the screen.
-- No 3D library. Keep it that way so the page stays light.
-- The year counter is the first four characters of each job's `duration`.
+| District | Place                                                                                                         | Stops                                                       |
+| -------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Work     | Street with a building per company; the camera turns to face each one                                         | `src/employment/`, oldest first                             |
+| Projects | Server room inside Blue Square Monster HQ, at the end of the street; a drive per project slides out and opens | Featured projects; the rack labels list the whole portfolio |
+| Writing  | Wall of TVs at the end of the server room; one comes forward per post                                         | Three newest posts                                          |
+| Contact  | The headset comes off, back at a desk with a monitor                                                          | Contact form, on the monitor                                |
+
+Files:
+
+- `src/_includes/layouts/journey.html`: the content, as a plain list of cards. `src/css/journey.css` styles it (plain CSS, copied as is).
+- `src/scripts/journey.js`: page logic. The page is locked (`lock`): it fills the screen and doesn't scroll, and one swipe, scroll or key press is one stop (`step`). The move is timed (`advance`, `duration`), so it never rests between two stops. `placeCamera` sets a pose per stop and `cameraAt` moves between them.
+- `src/scripts/journey-world.js`: what is in the world, as shapes: buildings, icons, server room, TVs, headset.
+- `src/scripts/journey-gl.js`: a small WebGL2 renderer: matrices, `Mesh` (box, extrude, ribbon, disc), a text texture and the shaders.
+- `src/_includes/partials/landmarks.html`: flat drawings for the desk and shelf at the end, which are HTML.
+
+Things to know:
+
+- The city was first built from CSS 3D panels. Safari sorts those unreliably (faces show through each other, things pop), so keep 3D in the canvas.
+- It falls back to the plain list without JavaScript or WebGL2, with reduced motion, or on a very low screen such as a phone on its side. That list scrolls normally and has the title and footer.
+- A job's building is set in its front matter: `size:` from 1 (house) to 5 (skyscraper, by company size, default 3) and `landmark:` for the icon, a function in `icons` in `journey-world.js` (fallback `office`). `monster` is the owner's own logo (`src/img/BSM.png`); keep its shape and colour. Meta, Jam City and Polkadot (for Parity) follow the real logos; Nuri uses a bank on purpose.
+- What is inside a drive is a function in `exhibits`, picked with `exhibit:` in a project's front matter (fallback `crate`). Drives have to match the rack grid: see `RACK` and `SLOT`.
+- The two lenses the view closes into (`placeLenses`) have to line up with those of `headset` in `journey-world.js`.
+- The TV that comes forward has to line up with the HTML card that replaces it: see `featureStates`.
+- No library and no image files. Keep it that way so the page stays light.
+- The site has no server, so the contact form opens the visitor's email app with the message filled in.
+- Look-around follows the mouse, or phone tilt after the visitor taps "Tilt to look".
+- The minimap is built from `data-district`; the big label is each stop's `data-label`.
 
 ## Deployment
 
-GitHub Actions: `pr-check.yml` lints and builds pull requests, `deploy-site.yml` deploys `master` to GitHub Pages. The build rewrites the tracked file in `.cache/`; don't commit that change by accident.
+GitHub Actions: `pr-check.yml` lints and builds pull requests, `deploy-site.yml` deploys `master` to GitHub Pages. Cloudflare Workers Builds also builds each pull request and comments with a preview URL. The build rewrites the tracked file in `.cache/`; don't commit that change by accident.
