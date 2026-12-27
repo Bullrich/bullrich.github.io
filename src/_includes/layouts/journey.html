@@ -33,19 +33,24 @@
                         <div class="scene scene-towers" data-scene="towers"></div>
                         <div class="scene scene-street" data-scene="street"></div>
                         <div class="scene scene-shop" data-scene="shop"></div>
-                        <div class="scene scene-newsstand" data-scene="newsstand"></div>
                     </div>
                     <div class="city-rain"></div>
-                    <canvas class="city-matrix" data-matrix></canvas>
+                    <div class="cafe" data-table>
+                        <svg class="cafe-cup"><use href="#prop-cup" /></svg>
+                        <svg class="cafe-glasses"><use href="#prop-glasses" /></svg>
+                    </div>
+                    <div class="room">
+                        <div class="room-window"></div>
+                        <div class="room-poster">
+                            <svg><use href="#landmark-monster" /></svg>
+                        </div>
+                        <div class="room-desk"></div>
+                        <svg class="room-headset"><use href="#prop-headset" /></svg>
+                        <div class="room-mug"></div>
+                    </div>
                     <div class="city-fade" data-fade></div>
-                    <p class="city-notice" data-notice>Disconnecting</p>
                     <ul data-products hidden>
                         {% for item in collections.portfolio %}
-                        <li>{{ item.data.title }}</li>
-                        {% endfor %}
-                    </ul>
-                    <ul data-headlines hidden>
-                        {% for item in collections.blog.slice(0, 6) %}
                         <li>{{ item.data.title }}</li>
                         {% endfor %}
                     </ul>
@@ -82,6 +87,7 @@
                         class="stop stop-project"
                         data-stop
                         data-label="Built"
+                        data-landmark="{{ project.data.exhibit or 'crate' }}"
                         data-district="Projects"
                     >
                         <article class="stop-card">
@@ -111,6 +117,11 @@
                                     >{{ post.data.title }}</a
                                 >
                             </h2>
+                            <p class="paper-story">
+                                {% if post.data.isCodingBull %}{{ post.data.description | striptags
+                                | truncate(200) }}{% else %}{{ post.templateContent | excerpt }}{%
+                                endif %}
+                            </p>
                         </article>
                     </li>
                     {% endfor %}
@@ -121,6 +132,7 @@
                         data-district="Contact"
                     >
                         <article class="stop-card">
+                            <canvas class="monitor-code" data-matrix aria-hidden="true"></canvas>
                             <h2 class="stop-company">You're out. Say hi</h2>
                             <form
                                 class="contact-form"
@@ -153,6 +165,11 @@
                         </article>
                     </li>
                 </ol>
+
+                <div class="headset" data-headset aria-hidden="true">
+                    <div class="headset-view" data-goggles><p data-notice>Disconnecting</p></div>
+                    <div class="headset-shell" data-shell><i></i><i></i></div>
+                </div>
 
                 <div class="journey-hud">
                     <div class="journey-top">

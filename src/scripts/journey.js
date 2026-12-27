@@ -1,5 +1,7 @@
 // Scroll-driven CSS 3D city for /journey. Without this script the page is a plain list.
-// Each district has its own scene: a street of landmarks, a shop, a newsstand, and "the matrix".
+// Each district has its own scene: a street of landmarks, a workshop, a café table with the
+// papers, and the desk you find when you take the headset off.
+// Scrolling picks the stop; the move to it then plays on its own, so it never rests halfway.
 (() => {
     const root = document.querySelector("[data-journey]");
     if (!root) return;
@@ -8,8 +10,9 @@
     const view = root.firstElementChild;
     const stops = [...root.querySelectorAll("[data-stop]")];
     const [city, world, road, fade] = ["city", "world", "road", "fade"].map(find);
-    const [canvas, notice, map, yearLabel] = ["matrix", "notice", "map", "year-label"].map(find);
+    const [canvas, table, map, yearLabel] = ["matrix", "table", "map", "year-label"].map(find);
     const [tiltButton, form] = ["tilt", "contact"].map(find);
+    const [goggles, shell] = ["goggles", "shell"].map(find);
     const scenes = Object.fromEntries(
         [...root.querySelectorAll("[data-scene]")].map(node => [node.dataset.scene, node])
     );
@@ -21,8 +24,9 @@
     const DEPTH = 1400; // how far away a card starts
     const SPACING = 520; // distance between two towers on the same side
     const TRAVEL = SPACING * 2; // how far the street moves from one stop to the next
+    const BAY = 900; // length of one section of the workshop, and the walk between two exhibits
     const NEON = ["orange", "purple", "green"].map(name => `var(--color-brand-${name})`);
-    const SCENES = { Work: "street", Projects: "shop", Writing: "newsstand", Contact: "matrix" };
+    const SCENES = { Work: "street", Projects: "shop", Writing: "table", Contact: "room" };
 
     const clamp = value => Math.min(1, Math.max(0, value));
     const ease = value => value * value * (3 - 2 * value);
@@ -40,9 +44,15 @@
     let size = {}; // measurements taken in setup()
     let towers = [];
     let props = []; // landmarks and steam: fixed places along the first street
-    let gate;
-    let stand;
+    let bays = [];
+    let displays = []; // everything belonging to one exhibit, with its place in the hall
     let frame = 0;
+    let position = null; // where the camera is, in stops
+    let target = 0; // the stop it is heading for
+    let move = null; // the step being played: { from, to, progress }
+    let curtain = 0; // hides the cut when jumping several stops
+    let lastFrame = 0;
+    let turnedAt = { raw: 0, direction: 1 }; // scroll position and direction, for picking a stop
     const look = { x: 0, y: 0 }; // where the visitor is looking, -1 to 1
 
     // ---------- Building the scenes ----------
@@ -61,6 +71,26 @@
         node.style.transform = `translate3d(${x}px, ${y}px, ${z}px) ${turn}`;
         return node;
     };
+
+    // A drawing stacked in layers, which gives it real thickness
+    const carve = (parent, landmark) => {
+        for (let layer = size.narrow ? 6 : 10; layer >= 0; layer--) {
+            parent.insertAdjacentHTML(
+                "beforeend",
+                `<svg class="${layer ? "edge" : ""}" style="transform: translateZ(${layer * -9}px)"><use href="#landmark-${landmark}" /></svg>`
+            );
+        }
+    };
+
+    // How far landmarks and exhibits stand from the middle. On narrow screens this keeps the
+    // whole sign on screen
+    const statueOffset = () =>
+        size.wide ? size.street / 2 - 190 : Math.min(60, (size.width / 2 - 130) / 0.73);
+
+    // On narrow screens they float like holograms, clear of the card below. The lift puts the
+    // top just under the edge of the screen (0.73 is the scale at rest)
+    const statueLift = () =>
+        size.wide ? 0 : Math.max(0, size.ground - 560 + (size.height * 0.52 - 8) / 0.73);
 
     // Two rows of towers. Each has a front, a wall along the street and a roof; some have a
     // second, narrower block on top.
@@ -105,23 +135,14 @@
             props.push({ node, at, x, z, turn });
             return node;
         };
-        const layers = size.narrow ? 6 : 10;
         stops.forEach((stop, i) => {
             const { landmark, company } = stop.dataset;
-            if (!landmark) return;
+            if (!company) return;
             const side = i % 2 ? 1 : -1;
             // On narrow screens the offset keeps the whole sign on screen
-            const x = size.wide
-                ? size.street / 2 - 190
-                : Math.min(60, (size.width / 2 - 130) / 0.73);
+            const x = statueOffset();
             const node = add("landmark", i, side * x, -260, -side * (size.wide ? 28 : 14));
-            // The drawing is stacked in layers to give it real thickness
-            for (let layer = layers; layer >= 0; layer--) {
-                node.insertAdjacentHTML(
-                    "beforeend",
-                    `<svg class="${layer ? "edge" : ""}" style="transform: translateZ(${layer * -9}px)"><use href="#landmark-${landmark}" /></svg>`
-                );
-            }
+            carve(node, landmark);
             element(node, "neon-sign", company);
         });
         for (let at = 0.3; at < firstStop("Projects"); at += 1.7) {
@@ -129,27 +150,91 @@
         }
     }
 
-    // The shop front stands at z = 0 of its scene, with the room behind it
+    // The shop front stands at z = 0 of its scene, with a hall of workshop bays behind it
     function buildShop() {
-        const { width, height, ground, narrow } = size;
-        const room = { w: narrow ? 560 : Math.min(1300, width), h: height * 1.15, d: 1900 };
+        const { width, height, ground, narrow, wide } = size;
         const shop = scenes.shop;
+        const hall = { w: narrow ? 560 : Math.min(1300, width), h: height * 1.15 };
         const products = listItems("products");
-        const shelves = (wall, columns, offset) => {
-            for (let i = 0; i < columns * 3; i++) {
-                const product = element(wall, "product", products[(i + offset) % products.length]);
-                product.style.setProperty("--neon", NEON[(i + offset) % 3]);
+        const posters = stops.filter(stop => stop.dataset.company);
+        const exhibits = stops.filter(stop => stop.dataset.district === "Projects");
+        const count = exhibits.length + 2;
+
+        const decorate = (wall, kind, seed) => {
+            if (kind === "shelves") {
+                for (let i = 0; i < 15; i++) {
+                    const name = products[(seed * 7 + i) % products.length];
+                    element(wall, "product", name).style.setProperty(
+                        "--neon",
+                        NEON[(i + seed) % 3]
+                    );
+                }
+            } else if (kind === "tools") {
+                element(wall, "pegboard").innerHTML =
+                    '<svg><use href="#prop-tools" /></svg><svg><use href="#prop-tools" /></svg>';
+                element(wall, "bench");
+            } else {
+                for (let i = 0; i < 3; i++) {
+                    const { landmark } = posters[(seed * 3 + i) % posters.length].dataset;
+                    element(wall, "poster").innerHTML =
+                        `<svg><use href="#landmark-${landmark}" /></svg>`;
+                }
             }
-            wall.style.setProperty("--columns", columns);
         };
-        panel(shop, "shop-floor", room.w, room.d, [0, 0, 0], "rotateX(90deg)");
-        panel(shop, "shop-ceiling", room.w, room.d, [0, -room.h, 0], "rotateX(90deg)");
-        shelves(panel(shop, "shop-wall", room.w, room.h, [0, 0, -room.d]), narrow ? 3 : 5, 0);
-        for (const side of [-1, 1]) {
-            const position = [(side * room.w) / 2, 0, -room.d / 2];
-            const turn = `rotateY(${-side * 90}deg)`;
-            shelves(panel(shop, "shop-wall shade", room.d, room.h, position, turn), 7, side + 8);
-        }
+
+        const kinds = ["shelves", "tools", "posters"];
+        bays = Array.from({ length: count }, (_, k) => {
+            const node = element(shop, "bay");
+            node.style.transform = `translateZ(${-k * BAY}px)`;
+            panel(node, "bay-floor", hall.w, BAY, [0, 0, 0], "rotateX(90deg)");
+            panel(node, "bay-ceiling", hall.w, BAY, [0, -hall.h, 0], "rotateX(90deg)");
+            for (const side of [-1, 1]) {
+                const kind = kinds[(k + (side > 0 ? 1 : 0)) % 3];
+                const at = [(side * hall.w) / 2, 0, -BAY / 2];
+                const wall = panel(
+                    node,
+                    `wall ${kind}`,
+                    BAY,
+                    hall.h,
+                    at,
+                    `rotateY(${-side * 90}deg)`
+                );
+                decorate(wall, kind, k * 2 + (side > 0 ? 1 : 0));
+            }
+            panel(node, "beam", hall.w, 46, [0, -hall.h + 46, 0]);
+            return node;
+        });
+        const end = panel(shop, "wall end", hall.w, hall.h, [0, 0, -count * BAY]);
+        element(end, "neon-sign", "Always building");
+
+        displays = exhibits.map((stop, i) => {
+            const index = stops.indexOf(stop);
+            const side = index % 2 ? 1 : -1;
+            const x = side * Math.min(statueOffset(), hall.w / 2 - 200);
+            const z = -1060 - i * BAY;
+            const group = element(shop, "bay");
+            panel(group, "spotlight", 420, hall.h, [x, 0, z - 60]);
+            panel(group, "pool", 460, 300, [x, -2, z + 150], "rotateX(90deg)");
+            panel(group, "lamp", 150, 60, [x, -hall.h + 110, z - 50]);
+
+            const lift = statueLift();
+            const node = element(group, "landmark exhibit");
+            node.style.transform = `translate3d(${x}px, ${-lift}px, ${z}px) rotateY(${-side * 20}deg)`;
+            panel(node, "plinth", 280, 90, [170, 560, 70]);
+            for (const edge of [-1, 1]) {
+                panel(
+                    node,
+                    "plinth shade",
+                    220,
+                    90,
+                    [170 + edge * 140, 560, -40],
+                    "rotateY(90deg)"
+                );
+            }
+            panel(node, "plinth-top", 280, 220, [170, 470, 70], "rotateX(90deg)");
+            carve(element(node, "turntable"), stop.dataset.landmark);
+            return { group, z };
+        });
 
         const front = panel(shop, "shop-front", width * 1.8, height * 1.35, [0, 0, 0]);
         front.style.setProperty("--door", `${narrow ? 130 : 210}px`);
@@ -158,28 +243,7 @@
         sign.style.transform = `translate3d(-50%, ${-ground - height * 0.38}px, 12px)`;
     }
 
-    function buildNewsstand() {
-        gate = element(scenes.newsstand, "gate");
-        element(gate, "neon-sign", "Writing");
-
-        stand = element(scenes.newsstand, "stand");
-        const back = panel(stand, "stand-back", 520, 430, [0, 0, -120]);
-        listItems("headlines").forEach(title => element(back, "paper", title));
-        for (const side of [-1, 1]) {
-            panel(stand, "stand-side", 240, 430, [side * 260, 0, 0], "rotateY(90deg)");
-        }
-        panel(stand, "stand-counter", 540, 130, [0, 0, 120]);
-        panel(stand, "stand-top", 540, 110, [0, -130, 120], "rotateX(90deg)");
-        for (const x of [-180, -60, 60, 180]) {
-            panel(stand, "stand-pile", 90, 26, [x, -130, 100]);
-            panel(stand, "stand-pile-top", 90, 60, [x, -156, 100], "rotateX(90deg)");
-        }
-        panel(stand, "stand-awning", 600, 300, [0, -385, 185], "rotateX(62deg)");
-        panel(stand, "stand-valance", 600, 34, [0, -352, 185]);
-        element(stand, "neon-sign stand-sign", "Newsstand");
-    }
-
-    // ---------- Falling code behind the contact form ----------
+    // ---------- Falling code on the monitor ----------
 
     const GLYPHS = "アイウエオカキクケコサシスセソ0123456789<>/{}";
     let drops = [];
@@ -189,7 +253,7 @@
     function drawCode() {
         const box = root.getBoundingClientRect();
         if (document.hidden || box.bottom < 0 || box.top > innerHeight) return;
-        pen.fillStyle = "rgb(4 12 9 / 0.14)";
+        pen.fillStyle = "rgb(2 10 7 / 0.14)";
         pen.fillRect(0, 0, canvas.width, canvas.height);
         pen.fillStyle = "#00b87c";
         pen.font = "700 16px monospace";
@@ -210,28 +274,94 @@
     const step = () => (root.offsetHeight - view.offsetHeight) / (stops.length - 1);
     const start = () => root.getBoundingClientRect().top + scrollY - size.nav;
 
-    function renderCards(position) {
+    // Pick a stop from the scroll position. A move starts a third of the way to the next stop, in
+    // the direction of travel; small wobbles don't count as turning back
+    function chooseTarget(raw) {
+        const last = stops.length - 1;
+        const { direction } = turnedAt;
+        if ((raw - turnedAt.raw) * direction > 0) turnedAt.raw = raw;
+        else if (Math.abs(raw - turnedAt.raw) > 0.08) turnedAt = { raw, direction: -direction };
+        const next = turnedAt.direction > 0 ? Math.ceil(raw - 0.3) : Math.floor(raw + 0.3);
+        target = Math.min(last, Math.max(0, next));
+    }
+
+    // How long the step between two neighbouring stops takes, in ms
+    function duration({ from, to }) {
+        const arrival = Math.max(from, to);
+        const index = districts.findIndex(({ first }) => first === arrival);
+        if (index < 1) return 1000;
+        return index === districts.length - 1 ? 3400 : 2000;
+    }
+
+    // Play the current step, and start the next one if there is further to go
+    function advance(time) {
+        const elapsed = Math.min(50, Math.max(0, time - lastFrame));
+        lastFrame = time;
+        curtain = Math.max(0, curtain - elapsed / 500);
+        if (!move && position !== target) {
+            const direction = Math.sign(target - position);
+            if (Math.abs(target - position) > 2) {
+                position = target - direction;
+                curtain = 1;
+            }
+            move = { from: position, to: position + direction, progress: 0 };
+        }
+        if (!move) return;
+        // Turned back halfway: play the same step in reverse
+        if ((target - move.from) * (move.to - move.from) <= 0) {
+            move = { from: move.to, to: move.from, progress: 1 - move.progress };
+        }
+        const remaining = Math.abs(target - move.to);
+        move.progress += (elapsed / duration(move)) * (1 + remaining * 0.7);
+        if (move.progress >= 1) {
+            position = move.to;
+            move = null;
+        } else {
+            position = move.from + (move.to - move.from) * ease(move.progress);
+        }
+    }
+
+    function renderCards(scene) {
         const cardTop = size.height - hud.offsetHeight - 30;
+        const papers = firstStop("Writing");
         stops.forEach((stop, i) => {
             const distance = i - position; // above 0 is ahead, below 0 is behind the camera
             const { landmark, district } = stop.dataset;
-            // Job cards keep to the side opposite their landmark, posts to the left of the stand
-            const side = landmark ? (i % 2 ? -1 : 1) : -1;
-            const aside = size.wide && (landmark || district === "Writing");
-            const passed = Math.max(0, -distance);
-            const x =
-                side * ((aside ? Math.min(300, size.width * 0.2) : 0) + passed * size.width * 0.9);
-            const z = distance > 0 ? -distance * DEPTH : passed * 300;
             const near = Math.abs(distance);
+            const { style } = stop;
+            style.pointerEvents = near < 0.4 ? "auto" : "none";
+            style.top = size.wide ? "" : `${cardTop}px`;
 
-            stop.style.top = size.wide ? "" : `${cardTop}px`;
-            stop.style.transform = `translate3d(calc(-50% + ${x}px), ${
+            if (district === "Contact") {
+                // The monitor: it stays put on the desk
+                style.transform = `translate(-50%, ${size.wide ? "-50%" : "-100%"})`;
+                style.opacity = scene === "room" ? 1 : 0;
+                return;
+            }
+            if (district === "Writing") {
+                // Each paper spins in, then stays on the pile under the next one
+                const landed = ease(clamp(1.6 - distance * 1.6));
+                const rest = [-3, 4, -2, 5][(i - papers) % 4];
+                const shift = Math.min(1, Math.max(0, -distance)) * ((i - papers) % 2 ? 1 : -1);
+                style.top = `${cardTop / 2}px`;
+                style.transform = `translate3d(calc(-50% + ${shift * size.width * 0.06}px), calc(-50% - ${
+                    Math.abs(shift) * 26
+                }px), ${i - papers}px) rotate(${rest - (1 - landed) * 720}deg) scale(${0.04 + landed * 0.96})`;
+                style.opacity = scene === "table" ? clamp(landed * 5) : 0;
+                return;
+            }
+
+            // Job and project cards keep to the side opposite their landmark
+            const side = landmark && i % 2 ? -1 : 1;
+            const passed = Math.max(0, -distance);
+            const aside = size.wide ? Math.min(300, size.width * 0.2) : 0;
+            const x = side * (aside + passed * size.width * 0.9);
+            const z = distance > 0 ? -distance * DEPTH : passed * 300;
+            style.transform = `translate3d(calc(-50% + ${x}px), ${
                 size.wide ? "-50%" : "-100%"
             }, ${z}px) rotateY(${-side * Math.min(1, near) * 18}deg)`;
             // Only the current card shows: the next one appears once this one has gone
-            stop.style.opacity = clamp(1 - near * (distance > 0 ? 4 : 2.2));
-            stop.style.pointerEvents = near < 0.4 ? "auto" : "none";
-            stop.style.zIndex = near < 0.5 ? 1 : 0;
+            style.opacity = clamp(1 - near * (distance > 0 ? 6 : 2.2));
         });
     }
 
@@ -254,26 +384,37 @@
             const hidden = z > 420 || z < -3600;
             node.style.display = hidden ? "none" : "";
             if (hidden) return;
-            // On narrow screens landmarks float like holograms, clear of the card below. The lift
-            // puts the sign just under the top of the screen (0.73 is the scale at rest)
-            const lift =
-                !size.wide && node.classList.contains("landmark")
-                    ? Math.max(0, size.ground - 560 + (size.height * 0.52 - 8) / 0.73)
-                    : 0;
+            const lift = node.classList.contains("landmark") ? statueLift() : 0;
             node.style.transform = `translate3d(${x}px, ${-lift}px, ${z}px) rotateY(${turn}deg)`;
             node.style.setProperty("--fade", clamp((z + 3600) / 1200));
         });
     }
 
-    function render() {
+    // Taking the headset off: goggles close in, the picture dies, then the shell lifts away
+    function renderHeadset(progress) {
+        const closing = ease(clamp(progress / 0.3));
+        const off = clamp((progress - 0.34) / 0.12);
+        const lifting = clamp((progress - 0.52) / 0.42);
+        const visible = progress > 0 && progress < 1;
+        goggles.style.display = visible && progress < 0.5 ? "" : "none";
+        goggles.style.transform = `scale(${3.2 - closing * 2.2})`;
+        goggles.style.setProperty("--off", off);
+        goggles.firstElementChild.style.opacity = closing * (1 - off);
+        shell.style.display = visible && progress >= 0.5 ? "" : "none";
+        shell.style.transform = `translateY(${-125 * lifting * lifting}%) rotate(${lifting * -5}deg)`;
+        city.classList.toggle("is-glitching", visible && progress > 0.06 && progress < 0.46);
+    }
+
+    function render(time) {
         frame = 0;
         if (!root.classList.contains("is-3d")) return;
 
         const last = stops.length - 1;
         const raw = clamp((scrollY - start()) / (step() * last)) * last;
-        // Linger on each stop so its card can be read, then move quickly to the next one
-        const whole = Math.floor(raw);
-        const position = whole + ease(clamp((raw - whole - 0.2) / 0.6));
+        chooseTarget(raw);
+        position ??= target;
+        advance(time);
+
         const current = stops[Math.round(position)].dataset;
         const scene = SCENES[current.district];
 
@@ -282,47 +423,49 @@
             ({ first }, i) => i > 0 && position > first - 1 && position < first
         );
         const turn = index > 0 ? position - districts[index].first + 1 : 0;
-        const leaving = index === districts.length - 1; // the way out is a glitch, not a corner
         const arriving = turn > 0.5 ? (turn - 0.5) * 2 : 1; // progress into the new scene
+        const into = turn ? SCENES[districts[index].name] : "";
 
         let yaw = 0;
-        if (turn && !leaving) {
-            const direction = index % 2 ? 1 : -1;
-            yaw =
-                turn < 0.5
-                    ? direction * 90 * ease(turn * 2)
-                    : -direction * 90 * (1 - ease(clamp(arriving * 1.5)));
+        let pitch = 0;
+        if (into === "shop") {
+            // Around the corner
+            yaw = turn < 0.5 ? 90 * ease(turn * 2) : -90 * (1 - ease(clamp(arriving * 1.5)));
+        } else if (into === "table" && turn < 0.5) {
+            // Look down
+            pitch = -80 * ease(turn * 2);
         }
         // Turn around the camera, not around the middle of the scene
-        world.style.transform = `translate3d(0, 0, ${CAMERA}px) rotateY(${yaw}deg) translate3d(0, ${size.ground}px, ${-CAMERA}px)`;
+        world.style.transform = `translate3d(0, 0, ${CAMERA}px) rotateX(${pitch}deg) rotateY(${yaw}deg) translate3d(0, ${size.ground}px, ${-CAMERA}px)`;
         city.style.setProperty("--sun", `${50 - yaw * 1.3}%`);
-        fade.style.opacity = turn && !leaving ? clamp(1.3 - Math.abs(turn - 0.5) * 8) : 0;
+        const corner = into === "shop" || into === "table" ? 1.3 - Math.abs(turn - 0.5) * 8 : 0;
+        fade.style.opacity = clamp(Math.max(corner, curtain));
 
         city.dataset.scene = scene;
-        renderCards(position);
-        if (scene === "street" || scene === "newsstand") renderTowers(position * TRAVEL);
-        if (scene === "street") renderStreet(position);
+        renderCards(scene);
+        if (scene === "street") {
+            renderTowers(position * TRAVEL);
+            renderStreet(position);
+        }
         if (scene === "shop") {
-            // Walk up to the shop front, through the door, then a little deeper per project
+            // Walk up to the shop front, through the door, then on to each exhibit
             const walk = ease(clamp((arriving - 0.35) / 0.65));
-            const deeper = Math.max(0, position - firstStop("Projects")) * 90;
-            scenes.shop.style.transform = `translateZ(${-500 + walk * 1300 + deeper}px)`;
+            const deeper = Math.max(0, position - firstStop("Projects")) * BAY;
+            const z = -500 + walk * 1300 + deeper;
+            scenes.shop.style.transform = `translateZ(${z}px)`;
+            // Drop what has been passed, before it fills the view
+            displays.forEach(display => {
+                display.group.style.display = z + display.z > 330 ? "none" : "";
+            });
+            bays.forEach((bay, k) => {
+                bay.style.display = z - (k + 1) * BAY > 600 ? "none" : "";
+            });
         }
-        if (scene === "newsstand") {
-            const closer = Math.max(0, position - firstStop("Writing")) * 40;
-            const x = size.wide ? size.street / 2 - 270 : 0;
-            stand.style.transform = `translate3d(${x}px, 0, ${-480 - (1 - ease(arriving)) * 1000 + closer}px) rotateY(${size.wide ? -16 : 0}deg)`;
-            const gateZ = -1200 + arriving * 1800;
-            gate.style.display = gateZ > 420 ? "none" : "";
-            gate.style.transform = `translateZ(${gateZ}px)`;
+        if (scene === "table") {
+            table.style.transform = `scale(${into === "table" ? 1.35 - ease(arriving) * 0.35 : 1})`;
         }
-
-        const disconnect = scene === "matrix" ? 1 : leaving ? clamp(turn * 2) : 0;
-        canvas.style.opacity = disconnect;
-        toggleCode(disconnect > 0);
-        const glitching = leaving && turn > 0.08 && turn < 0.85;
-        city.classList.toggle("is-glitching", glitching);
-        notice.style.opacity = glitching ? 1 : 0;
+        renderHeadset(into === "room" ? turn : 0);
+        toggleCode(scene === "room");
 
         yearLabel.textContent = current.label;
         districts.forEach(({ name, first, count }, i) => {
@@ -330,6 +473,9 @@
             buttons[i].toggleAttribute("aria-current", name === current.district);
         });
         city.style.perspectiveOrigin = `${50 + look.x * 14}% ${52 + look.y * 8}%`;
+        city.style.setProperty("--look", look.x);
+
+        if (move || position !== target || curtain) requestRender();
     }
 
     const requestRender = () => {
@@ -380,12 +526,16 @@
         buildTowers();
         buildStreet();
         buildShop();
-        buildNewsstand();
-        canvas.width = width;
-        canvas.height = height;
-        drops = Array.from({ length: Math.ceil(width / 20) }, () =>
-            Math.floor((Math.random() * height) / 20)
+        const screen = canvas.parentElement;
+        canvas.width = screen.clientWidth;
+        canvas.height = screen.clientHeight;
+        drops = Array.from({ length: Math.ceil(canvas.width / 20) }, () =>
+            Math.floor((Math.random() * canvas.height) / 20)
         );
+        // The desk starts just under the monitor
+        const monitor = stops.at(-1).offsetHeight;
+        const base = size.wide ? height / 2 - 52 + monitor / 2 : height - hud.offsetHeight - 30;
+        root.style.setProperty("--desk", `${base + (size.wide ? 34 : 8)}px`);
         requestRender();
     }
 

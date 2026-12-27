@@ -8,7 +8,7 @@ Personal portfolio website showcasing my work, blog posts, and professional expe
 
 ## Journey
 
-`/journey` is a scroll-driven 3D cyberpunk city with a street for work history, a shop for projects, a newsstand for writing and a contact form, built with CSS transforms and a small script. Visitors who prefer reduced motion get a plain list.
+`/journey` is a scroll-driven 3D cyberpunk city with a street for work history, a workshop for projects, a table of newspapers for writing and a contact form, built with CSS transforms and a small script. Visitors who prefer reduced motion get a plain list.
 
 ## Setup
 
