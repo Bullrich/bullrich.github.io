@@ -2,6 +2,7 @@
     "$schema": "node_modules/wrangler/config-schema.json",
     "name": "bullrich-dev",
     "compatibility_date": "2026-12-17",
+    "previews": {},
     "observability": {
         "enabled": true,
     },
