@@ -154,11 +154,11 @@ export class Mesh {
         return this;
     }
 
-    // Dark outline for a box, like a cartoon: a slightly bigger box, inside out
-    outline([x, y, z], [w, h, d], thickness = 3, colour = "#000000") {
+    // Turn what "build" adds inside out, so only its far side shows. A slightly bigger dark copy
+    // drawn like this gives a shape a cartoon outline
+    insideOut(build) {
         const start = this.data.length;
-        const t = thickness;
-        this.box([x, y - t, z], [w + t * 2, h + t * 2, d + t * 2], colour, { light: 1 });
+        build(this);
         for (let i = start; i < this.data.length; i += FLOATS * 3) {
             for (let k = 0; k < FLOATS; k++) {
                 const swap = this.data[i + k];
@@ -169,13 +169,11 @@ export class Mesh {
         return this;
     }
 
-    // Give an outline in x and y real thickness, from z - depth to z
-    extrude(shape, z, depth, colour, options = {}) {
-        const area = shape.reduce((sum, [x, y], i) => {
-            const [p, q] = shape[(i + 1) % shape.length];
-            return sum + x * q - p * y;
-        }, 0);
-        const points = area < 0 ? [...shape].reverse() : shape;
+    // Give an outline in x and y real thickness, from z - depth to z. "holes" are outlines too
+    extrude(shape, z, depth, colour, { holes = [], ...options } = {}) {
+        const outer = wound(shape, 1);
+        const inner = holes.map(hole => wound(hole, -1));
+        const points = inner.reduce(bridge, outer);
         const triangles = triangulate(points);
         this.face(
             points.map(([x, y]) => [x, y, z]),
@@ -192,19 +190,21 @@ export class Mesh {
             options,
             back
         );
-        points.forEach(([x, y], i) => {
-            const [p, q] = points[(i + 1) % points.length];
-            this.face(
-                [
-                    [x, y, z - depth],
-                    [p, q, z - depth],
-                    [p, q, z],
-                    [x, y, z],
-                ],
-                colour,
-                options
-            );
-        });
+        for (const loop of [outer, ...inner]) {
+            loop.forEach(([x, y], i) => {
+                const [p, q] = loop[(i + 1) % loop.length];
+                this.face(
+                    [
+                        [x, y, z - depth],
+                        [p, q, z - depth],
+                        [p, q, z],
+                        [x, y, z],
+                    ],
+                    colour,
+                    options
+                );
+            });
+        }
         return this;
     }
 
@@ -247,6 +247,56 @@ export class Mesh {
     }
 }
 
+// The outline in the given direction: 1 anticlockwise, -1 clockwise
+function wound(shape, direction) {
+    const area = shape.reduce((sum, [x, y], i) => {
+        const [p, q] = shape[(i + 1) % shape.length];
+        return sum + x * q - p * y;
+    }, 0);
+    return area * direction < 0 ? [...shape].reverse() : shape;
+}
+
+// Move every edge of an outline outwards (or inwards, below 0)
+export function grow(shape, amount) {
+    const points = wound(shape, 1);
+    const normal = (a, b) => {
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        return [(b[1] - a[1]) / length, (a[0] - b[0]) / length];
+    };
+    return points.map((point, i) => {
+        const before = normal(points.at(i - 1), point);
+        const after = normal(point, points[(i + 1) % points.length]);
+        const reach = amount / Math.max(0.3, 1 + before[0] * after[0] + before[1] * after[1]);
+        return [
+            point[0] + (before[0] + after[0]) * reach,
+            point[1] + (before[1] + after[1]) * reach,
+        ];
+    });
+}
+
+// Join a hole to the outline around it with a cut, which makes them one outline
+function bridge(outer, hole) {
+    const side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+    const crosses = (a, b, c, d) =>
+        !same(a, c) &&
+        !same(a, d) &&
+        !same(b, c) &&
+        !same(b, d) &&
+        side(a, b, c) * side(a, b, d) <= 0 &&
+        side(c, d, a) * side(c, d, b) <= 0;
+    const free = (a, b) =>
+        [outer, hole].every(
+            loop => !loop.some((c, i) => crosses(a, b, c, loop[(i + 1) % loop.length]))
+        );
+    const cuts = outer.flatMap((a, i) =>
+        hole.map((b, k) => ({ i, k, length: Math.hypot(a[0] - b[0], a[1] - b[1]) }))
+    );
+    cuts.sort((a, b) => a.length - b.length);
+    const { i, k } = cuts.find(cut => free(outer[cut.i], hole[cut.k])) ?? cuts[0];
+    return [...outer.slice(0, i + 1), ...hole.slice(k), ...hole.slice(0, k + 1), ...outer.slice(i)];
+}
+
 // Cut a simple outline (anticlockwise) into triangles by clipping its ears
 function triangulate(points) {
     const left = points.map((_, i) => i);
@@ -261,6 +311,8 @@ function triangulate(points) {
             return !left.some(k => {
                 if (k === ia || k === ib || k === ic) return false;
                 const p = points[k];
+                // A cut to a hole visits its two ends twice
+                if ([a, b, c].some(([x, y]) => x === p[0] && y === p[1])) return false;
                 return cross(a, b, p) >= 0 && cross(b, c, p) >= 0 && cross(c, a, p) >= 0;
             });
         });

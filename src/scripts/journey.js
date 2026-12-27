@@ -114,8 +114,14 @@ import {
             const { district, scale, landmark } = stop.dataset;
             if (district === "Work") {
                 const { at, icon, w } = SIZES[scale];
-                const eye = { x: -side * 340, h: EYE, z: jobZ(i) + (size.wide ? 430 : 760) };
-                let h = at + icon * (size.wide ? 0.6 : 0.95);
+                // Rise with taller buildings and face them straighter: looking up from the
+                // ground would skew their icons
+                const eye = {
+                    x: -side * 340,
+                    h: { 3: 330, 4: 420, 5: 520 }[scale] ?? EYE,
+                    z: jobZ(i) + (size.wide ? ({ 4: 340, 5: 250 }[scale] ?? 430) : 700),
+                };
+                let h = at + icon * (size.wide ? 0.6 : scale === "5" ? 0.72 : 0.95);
                 if (scale === "1") {
                     // Step closer to a house
                     eye.x = -side * (size.wide ? 60 : 200);
@@ -153,7 +159,9 @@ import {
             : mix(from.x, to.x, travel);
         return {
             x,
-            h: middle ? mix(EYE, to.h, back) : mix(from.h, to.h, travel),
+            h: middle
+                ? EYE + (from.h - EYE) * (1 - ease(clamp(t / 0.4))) + (to.h - EYE) * back
+                : mix(from.h, to.h, travel),
             z: mix(from.z, to.z, travel),
             yaw: from.yaw * away + to.yaw * back,
             pitch: from.pitch * away + to.pitch * back,
