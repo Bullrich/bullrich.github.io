@@ -6,6 +6,20 @@ Personal portfolio website showcasing my work, blog posts, and professional expe
 
 **Features**: Portfolio projects, blog (with CodingBull integration), certifications, work history, and social links with QR code.
 
+## Journey
+
+`/journey` is a scroll-driven 3D timeline of the work history, built with CSS transforms and a small script. Visitors who prefer reduced motion get a plain timeline.
+
+## Setup
+
+Requires Node 20 or later.
+
+```bash
+npm ci
+npm start       # local server with reload
+npm run build   # production output in dist/
+```
+
 ## Blog Integration
 
 This site integrates blog posts from [CodingBull](https://codingbull.dev) alongside local blog posts. CodingBull posts are fetched via RSS feed and displayed chronologically with a distinctive banner, linking to the original articles on codingbull.dev.
