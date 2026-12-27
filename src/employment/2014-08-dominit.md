@@ -9,4 +9,4 @@ technologies:
 ---
 
 At DominIT I was an intern doing Full Stack web development.
-I worked mainly on mantaining old systems or working on small front end projects.
+I worked mainly on maintaining old systems or working on small front end projects.
