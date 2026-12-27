@@ -25,13 +25,6 @@
             <div class="journey-view">
                 {% include "partials/landmarks.html" %}
                 <div class="city" data-city aria-hidden="true">
-                    <div class="city-sky">
-                        <i class="car"></i><i class="car"></i><i class="car"></i>
-                    </div>
-                    <div class="city-world" data-world>
-                        <div class="city-road"><div data-road></div></div>
-                    </div>
-                    <div class="city-rain"></div>
                     <div class="room">
                         <div class="room-window"></div>
                         <div class="room-shelf">
@@ -43,13 +36,15 @@
                         <div class="room-mug"></div>
                         <svg class="room-monster"><use href="#landmark-monster" /></svg>
                     </div>
-                    <div class="city-fade" data-fade></div>
                     <ul data-products hidden>
                         {% for item in collections.portfolio %}
                         <li>{{ item.data.title }}</li>
                         {% endfor %}
                     </ul>
                 </div>
+
+                <canvas class="journey-world" data-world aria-hidden="true"></canvas>
+                <div class="city-fade" data-fade></div>
 
                 <ol class="journey-stops">
                     {% for job in jobs %}
@@ -164,7 +159,6 @@
 
                 <div class="headset" aria-hidden="true">
                     <div class="headset-view" data-goggles></div>
-                    <div class="headset-stage" data-stage></div>
                 </div>
 
                 <div class="journey-hud">
@@ -192,5 +186,5 @@
     </main>
 </div>
 
-<script src="{{ '/scripts/journey.js' | url }}" defer></script>
+<script type="module" src="{{ '/scripts/journey.js' | url }}"></script>
 {% endblock %}

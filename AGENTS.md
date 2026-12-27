@@ -19,29 +19,34 @@ Javier Bullrich's personal site (https://bullrich.dev): a static site built with
 
 ## Journey page (`/journey`)
 
-A scroll-driven CSS 3D cyberpunk city, not linked from the navigation. It is one continuous camera shot through a single world:
+A scroll-driven 3D cyberpunk city, not linked from the navigation. It is one continuous camera shot through a single world:
 
 | District | Place                                                                                                         | Stops                                                       |
 | -------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | Work     | Street with a building per company; the camera turns to face each one                                         | `src/employment/`, oldest first                             |
 | Projects | Server room inside Blue Square Monster HQ, at the end of the street; a drive per project slides out and opens | Featured projects; the rack labels list the whole portfolio |
-| Writing  | Wall of TVs at the end of the server room; a channel per post                                                 | Three newest posts                                          |
+| Writing  | Wall of TVs at the end of the server room; one comes forward per post                                         | Three newest posts                                          |
 | Contact  | The headset comes off, back at a desk with a monitor                                                          | Contact form, on the monitor                                |
 
-- Markup: `src/_includes/layouts/journey.html`. Styles: `src/css/journey.css` (plain CSS, copied as is). Behaviour: `src/scripts/journey.js`.
-- Scroll position only picks the target stop (`chooseTarget`). The move to it is timed (`advance`, `duration`), so the page never rests between two stops.
-- `buildWorld` places everything and works out a camera pose per stop with `aim`. `cameraAt` moves between poses. `renderThings` hides what is out of range.
-- The HTML is a plain list of cards; the script adds `.is-3d` and builds the world. It stays plain without JavaScript, with reduced motion, or when a card is too tall for the screen.
-- A job's building is set in its front matter: `size:` from 1 (house) to 5 (skyscraper, relative to company size, default 3) and `landmark:` for the icon on its sign box, an SVG symbol in `src/_includes/partials/landmarks.html` (fallback `office`). Meta, Jam City and Polkadot (for Parity) are the companies' own logos; Nuri uses a bank on purpose.
-- Give things thickness with `box`, never by stacking copies of a flat drawing: the gaps show as jagged edges.
-- Drives have to match the rack grid: see `RACK` and `SLOT`.
-- What is inside a drive is a block model in `models` in `journey.js`, picked with `exhibit:` in a project's front matter (fallback `crate`).
-- The blue square monster is the owner's logo (`src/img/BSM.png`). Keep its shape and colour.
-- Avoid panels that cut through each other in 3D: Safari can flicker. `opacity` or `filter` on an element with `preserve-3d` flattens it, so fade its children instead (see `--fade`).
-- Tailwind scans the templates, so avoid class names it knows, such as `table`.
+Files:
+
+- `src/_includes/layouts/journey.html`: the content, as a plain list of cards. `src/css/journey.css` styles it (plain CSS, copied as is).
+- `src/scripts/journey.js`: page logic. Scroll position only picks the target stop (`chooseTarget`); the move to it is timed (`advance`, `duration`), so the page never rests between two stops. `placeCamera` sets a pose per stop and `cameraAt` moves between them.
+- `src/scripts/journey-world.js`: what is in the world, as shapes: buildings, icons, server room, TVs, headset.
+- `src/scripts/journey-gl.js`: a small WebGL2 renderer: matrices, `Mesh` (box, extrude, ribbon, disc), a text texture and the shaders.
+- `src/_includes/partials/landmarks.html`: flat drawings for the desk and shelf at the end, which are HTML.
+
+Things to know:
+
+- The city was first built from CSS 3D panels. Safari sorts those unreliably (faces show through each other, things pop), so keep 3D in the canvas.
+- It falls back to the plain list without JavaScript or WebGL2, with reduced motion, or when a card is too tall for the screen.
+- A job's building is set in its front matter: `size:` from 1 (house) to 5 (skyscraper, by company size, default 3) and `landmark:` for the icon, a function in `icons` in `journey-world.js` (fallback `office`). `monster` is the owner's own logo (`src/img/BSM.png`); keep its shape and colour. Meta, Jam City and Polkadot (for Parity) follow the real logos; Nuri uses a bank on purpose.
+- What is inside a drive is a function in `exhibits`, picked with `exhibit:` in a project's front matter (fallback `crate`). Drives have to match the rack grid: see `RACK` and `SLOT`.
+- The TV that comes forward has to line up with the HTML card that replaces it: see `featureStates`.
+- No library and no image files. Keep it that way so the page stays light.
 - The site has no server, so the contact form opens the visitor's email app with the message filled in.
 - Look-around follows the mouse, or phone tilt after the visitor taps "Tilt to look".
-- No 3D library, and no images except one small logo. Keep it that way so the page stays light.
+- The minimap is built from `data-district`; the big label is each stop's `data-label`.
 
 ## Deployment
 
